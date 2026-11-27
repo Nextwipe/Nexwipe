@@ -1,0 +1,4 @@
+# Frozen copies of agent-handoff/station/nd_station/<file> at commit 0f9cfa1. Never edit; re-copy deliberately and update these lines.
+0d0b8f32f7fbfdc4412d5d3a76940ead7db9df0678fb2c336ca11434af1be0a5  discovery.py
+1d25f93e4855d79094115a389783877f6b7ef2912308094191d6f9494f523ee9  capabilities.py
+ca6c8cf0a7de007842fbcdd917eec7c51fc05db74b3b07d7dc49ede03ec7c4b8  safety.py
