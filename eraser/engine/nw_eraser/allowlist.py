@@ -1,0 +1,69 @@
+"""
+Command allow-list for the NexWipe Eraser engine (part 1: detection only).
+
+The engine may only run the exact command shapes below. Every one of them only READS information
+from a drive or the machine. Anything else raises Refused before a process is started.
+Some of these tools can also erase when given other options; those options are simply not here.
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+
+_DEV = r"/dev/(sd[a-z]{1,2}|nvme\d+n\d+|mmcblk\d+)"   # whole drives only, never partitions
+_CTRL = r"/dev/nvme\d+"
+_NS = r"/dev/nvme\d+n\d+"
+
+ALLOWED = [
+    ("smartctl", re.compile(rf"-i -j {_DEV}")),
+    ("smartctl", re.compile(rf"-a -j {_DEV}")),
+    ("hdparm", re.compile(rf"-I {_DEV}")),
+    ("hdparm", re.compile(rf"-N {_DEV}")),                 # read form only; "-N p<n>" would change the size
+    ("hdparm", re.compile(rf"--dco-identify {_DEV}")),
+    ("nvme", re.compile(rf"id-ctrl {_CTRL} -o json")),
+    ("nvme", re.compile(rf"list-ns {_CTRL}( -a)? -o json")),
+    ("nvme", re.compile(rf"id-ns {_NS} -o json")),
+    ("nvme", re.compile(rf"show-regs {_CTRL} -o json")),
+    ("nvme", re.compile(rf"get-feature {_NS} -f 0x84 -o json")),   # namespace write protection state
+    ("sedutil-cli", re.compile(rf"--query {_DEV}")),
+    ("mmc", re.compile(r"extcsd read /dev/mmcblk\d+")),
+    ("dmidecode", re.compile(r"-t 17")),
+]
+
+
+class Refused(RuntimeError):
+    pass
+
+
+def check(argv: list) -> None:
+    if not argv:
+        raise Refused("empty command")
+    tool, rest = argv[0], " ".join(argv[1:])
+    for t, pattern in ALLOWED:
+        if t == tool and pattern.fullmatch(rest):
+            return
+    raise Refused(f"command not on the eraser's read-only allow-list: {argv}")
+
+
+def _ok(tool: str, rc: int) -> bool:
+    # smartctl's exit code is a bit mask: bits 0-1 mean it could not run or open the drive; higher bits
+    # report drive problems while the output is still complete.
+    return rc == 0 or (tool == "smartctl" and rc & 0b11 == 0)
+
+
+def run(argv: list, timeout: int = 20) -> tuple:
+    """Run an allow-listed command. Returns (stdout, None) or ("", reason). Raises Refused if not allowed."""
+    check(argv)
+    if shutil.which(argv[0]) is None:
+        return "", "tool not on this stick"
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return "", "timed out"
+    except OSError as e:
+        return "", f"could not start: {e.strerror or e.__class__.__name__}"
+    if not _ok(argv[0], p.returncode):
+        first = (p.stderr or "").strip().splitlines()
+        return "", f"exit {p.returncode}: {first[0][:120] if first else 'no message'}"
+    return p.stdout, None
