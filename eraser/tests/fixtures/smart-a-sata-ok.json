@@ -1,0 +1,6 @@
+{"device": {"name": "/dev/sda", "type": "sat", "protocol": "ATA"}, "model_name": "Samsung SSD 870 EVO 500GB",
+ "smart_status": {"passed": true}, "temperature": {"current": 33},
+ "ata_smart_attributes": {"table": [
+   {"id": 5, "name": "Reallocated_Sector_Ct", "raw": {"value": 0, "string": "0"}},
+   {"id": 9, "name": "Power_On_Hours", "raw": {"value": 1234, "string": "1234"}},
+   {"id": 194, "name": "Temperature_Celsius", "raw": {"value": 33, "string": "33"}}]}}

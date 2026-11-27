@@ -1,0 +1,3 @@
+
+/dev/sda:
+ max sectors   = 976771055/976771055, HPA is disabled

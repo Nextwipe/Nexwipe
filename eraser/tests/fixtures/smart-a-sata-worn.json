@@ -1,0 +1,6 @@
+{"device": {"name": "/dev/sda", "type": "sat", "protocol": "ATA"}, "model_name": "ST1000LM035-1RK172",
+ "smart_status": {"passed": false}, "temperature": {"current": 41},
+ "ata_smart_attributes": {"table": [
+   {"id": 5, "name": "Reallocated_Sector_Ct", "raw": {"value": 12, "string": "12"}},
+   {"id": 197, "name": "Current_Pending_Sector", "raw": {"value": 3, "string": "3"}},
+   {"id": 194, "name": "Temperature_Celsius", "raw": {"value": 41, "string": "41 (Min/Max 20/52)"}}]}}
