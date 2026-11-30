@@ -29,7 +29,7 @@
 
 1. A tool missing, failing, timing out or printing garbage for one drive → that drive's card shows "unknown + reason"; other drives still show. (Task 1.4/1.5 tests `test_*_garbage`, `test_timeout_is_unknown`.)
 2. Laptop with no internal drive, or only the boot stick → screen says "No internal drives found"; the boot stick is never listed as a drive to erase. (Task 1.6 `test_only_boot_stick`.)
-3. Chromium/cage cannot start (odd graphics) → text view on tty1 still lists drives. (Task 1.8 `test_text_view`; VM check in 1.10 with `nomodeset`.)
+3. Chromium/cage cannot start (odd graphics) → text view on tty1 still lists drives. (Task 1.8 `test_text_view`; Dell check in 1.10 with "safe graphics".)
 4. Scan still running when the page loads, or a slow dying drive → page shows "Scanning…" and polls; server never blocks. (Task 1.7 `test_scanning_state`.)
 5. Removable USB sticks/SD cards plugged in at start → hidden from the drive list, shown in a "Removable media hidden" notice. (Task 1.6 `test_removable_hidden`.)
 
@@ -192,24 +192,26 @@ Notes for the implementer:
 - [ ] **Step 2–4:** FAIL → write files → PASS.
 - [ ] **Step 5:** Commit `eraser: image recipe and GitHub build`. **Ask the owner before pushing** the branch so GitHub builds it; then watch the run and download the image (parallel ranged curl if slow).
 
-### Task 1.10: Virtual laptop test
+### Task 1.10: Real test laptop (Dell Inspiron 3585)
 
-**Files:** Create `eraser/tests/vm/run-vm.sh`, `eraser/tests/vm/README.md`; evidence in `eraser/tests/vm/evidence/<date>/`
+> Owner decision 2026-11-30: no virtual laptops on the owner's Mac; all start-up tests run on the Dell bought for testing.
+> The byte-for-byte "disks unchanged" check (needs virtual disks) is dropped; protection rests on the allow-list,
+> verify-image.sh and the absence of erase code.
 
-**Interfaces:** Consumes the `vm-test` image from 1.9.
+**Files:** evidence in `eraser/tests/lab/<date>-dell-inspiron-3585.md` (owner's photos described, not stored if they show personal data)
 
-- [ ] **Step 1:** `run-vm.sh <image>`: creates two scratch disks in the scratchpad (`qemu-img create` 8 GB NVMe, 4 GB SATA via `ahci` + `ide-hd`), writes a 1 MB random pattern at the start of each, records `shasum -a 256` of both, boots `qemu-system-x86_64` with OVMF Secure Boot vars (from Homebrew `qemu` share dir), 4 GB RAM, the image as a USB stick (`usb-storage`), serial log to file, monitor on `tcp:127.0.0.1:55444`.
-- [ ] **Step 2:** Wait for `nw-eraser drives: 2` in the serial log (timeout 10 min — TCG on Apple chips is slow); assert both drive models appear and the USB stick model does not.
-- [ ] **Step 3:** `screendump` via monitor → PNG in evidence; show the owner.
-- [ ] **Step 4:** Power off; recompute both hashes; assert identical (disks untouched).
-- [ ] **Step 5:** Repeat once with the "safe graphics" entry (select via monitor `sendkey down`, `ret`) to check the screen or text fallback appears.
-- [ ] **Step 6:** Commit evidence + script `eraser: virtual laptop test evidence`.
+- [ ] **Step 1:** Owner downloads the production `.img.xz` from the green CI run and writes it to the spare HP stick with Etcher.
+- [ ] **Step 2:** Owner starts the Dell from it (F12 → USB1 HP). Expected: no menu shown (hidden, 5 s), then the NexWipe screen
+  full-screen; one card "SSD 128GB · NVMe SSD", health passed; the HP stick not listed; banner "This stick cannot erase".
+- [ ] **Step 3:** If the screen stays black: restart, press an arrow key, choose "safe graphics"; then "show startup messages"; photo of the last lines.
+- [ ] **Step 4:** Record the result (what showed, how long, any warnings) in the evidence file; fix and rebuild for any problem.
+- [ ] **Step 5:** Commit evidence `eraser: real Dell Inspiron 3585 start-up test`.
 
 ### Task 1.11: Status line + handover
 
 **Files:** Modify `docs/STATUS.md`, `docs/plans/blancco-replica/before-we-start/build-order.md` ("Where we are")
 
-- [ ] **Step 1:** Add STATUS line exactly: "NexWipe Eraser preview (detection only, no erasing): VM only, physical unverified". Do **not** add it to the dashboard "What you can use today" panel (not available to companies).
+- [ ] **Step 1:** Add STATUS line exactly: "NexWipe Eraser preview (detection only, no erasing): tested on one Dell Inspiron 3585 only". Do **not** add it to the dashboard "What you can use today" panel (not available to companies).
 - [ ] **Step 2:** build-order.md: part 1 done (VM), next = part 2; list lab checks still open (sedutil Pyrite/Ruby/Block SID codes, NVMe boot partitions, write protection, real-laptop Chromium graphics).
 - [ ] **Step 3:** Commit; ask owner before pushing. Handover: **no migration** in this update; nothing to apply in Lovable.
 
