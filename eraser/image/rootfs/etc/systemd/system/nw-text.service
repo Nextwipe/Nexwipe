@@ -1,0 +1,21 @@
+[Unit]
+Description=NexWipe Eraser plain-text screen on tty1 (used when the graphical screen cannot start)
+After=nw-engine.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/opt/nw-eraser
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m nw_eraser text
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

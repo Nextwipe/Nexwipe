@@ -1,0 +1,31 @@
+[Unit]
+Description=NexWipe Eraser engine (drive detection + local screen server on 127.0.0.1:8088; no erasing)
+After=systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/opt/nw-eraser
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=NW_SCREEN=/opt/nw-eraser/screen
+ExecStart=/usr/bin/python3 -m nw_eraser serve
+# The "nw-eraser drives: N ..." line also goes to the console (the virtual laptop test reads it from the serial port).
+StandardOutput=journal+console
+StandardError=journal+console
+Restart=always
+RestartSec=2
+# Hardening: needs to read drives as root, writes nothing.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

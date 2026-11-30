@@ -1,0 +1,31 @@
+# NexWipe Eraser preview image: top-level packages (Debian 13 "trixie", snapshot 20260913T000000Z).
+# "package version" pins a version; a bare "package" takes the snapshot's version (the snapshot is frozen in time,
+# so the result is still repeatable). build/installed-packages.txt records every exact version installed.
+# package [version]
+linux-image-amd64 6.12.107-1
+live-boot 1:20250815~deb13u1
+systemd-sysv 257.13-1~deb13u1
+udev 257.13-1~deb13u1
+kmod 34.2-2
+dbus
+libpam-systemd
+python3 3.13.5-1
+dmidecode 3.6-2
+kbd 2.7.1-2
+shim-signed 1.51~1+deb13u1+16.1-2~deb13u1
+grub-efi-amd64-signed 1+2.12+9+deb13u2
+ca-certificates 20250419
+# read-only drive tools used by the engine's allow-list (they can also erase; the allow-list permits read forms only)
+smartmontools 7.4-3
+hdparm 9.65+ds-1.1
+nvme-cli 2.13-2
+mmc-utils 0+git20240329.f757f413-1
+sedutil 1.20.0-2
+# laptop screen: Chromium in kiosk mode under the cage kiosk compositor
+chromium
+cage 0.2.0-2
+fonts-dejavu-core
+# graphics firmware so the screen works on Intel and AMD laptops
+firmware-misc-nonfree 20250410-2
+firmware-intel-graphics
+firmware-amd-graphics

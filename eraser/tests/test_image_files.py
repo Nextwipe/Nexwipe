@@ -1,0 +1,97 @@
+"""Stick image recipe checks that run without Linux. Run from eraser/: python3 -m unittest discover -s tests"""
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ERASER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+IMAGE = os.path.join(ERASER, "image")
+
+
+def verify(root):
+    return subprocess.run(["bash", os.path.join(IMAGE, "verify-image.sh"), root], capture_output=True, text=True)
+
+
+def read(name):
+    with open(os.path.join(IMAGE, name)) as f:
+        return f.read()
+
+
+class VerifyImageTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        shutil.copytree(os.path.join(ERASER, "engine", "nw_eraser"), os.path.join(self.root, "opt/nw-eraser/nw_eraser"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(os.path.join(ERASER, "screen"), os.path.join(self.root, "opt/nw-eraser/screen"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_verify_passes_real_engine(self):
+        p = verify(self.root)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_verify_catches_erase_string(self):
+        for bad in ('"--security-erase"', '["nvme", "format"]', '"--sanitize-block-erase"', 'os.O_RDWR', 'shell=True',
+                    '"--PSIDrevert"', '"create-ns"', '"--dco-restore"'):
+            with self.subTest(bad=bad):
+                with open(os.path.join(self.root, "opt/nw-eraser/nw_eraser/x.py"), "w") as f:
+                    f.write(f"cmd = {bad}\n")
+                self.assertEqual(verify(self.root).returncode, 1)
+
+    def test_verify_catches_erase_tool(self):
+        for tool in ("usr/bin/dd", "usr/sbin/wipefs", "usr/sbin/blkdiscard", "usr/sbin/mkfs.ext4", "usr/bin/shred"):
+            with self.subTest(tool=tool):
+                p = os.path.join(self.root, tool)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                open(p, "w").close()
+                self.assertEqual(verify(self.root).returncode, 1)
+                os.remove(p)
+
+    def test_read_tools_allowed(self):
+        for tool in ("usr/sbin/hdparm", "usr/sbin/nvme", "usr/sbin/sedutil-cli", "usr/bin/mmc", "usr/sbin/smartctl"):
+            p = os.path.join(self.root, tool)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "w").close()
+        self.assertEqual(verify(self.root).returncode, 0)
+
+
+class RecipeTest(unittest.TestCase):
+    def test_grub_entries(self):
+        g = read("grub.cfg")
+        entries = re.findall(r'menuentry "([^"]+)"', g)
+        self.assertEqual(entries, ["Start NexWipe Eraser", "Start NexWipe Eraser - safe graphics",
+                                   "Start NexWipe Eraser - show startup messages"])
+        self.assertIn("set timeout=5", g)
+        self.assertIn("set timeout_style=hidden", g)
+        self.assertIn("search --no-floppy --set=root --file /.disk/nexwipe-eraser", g)
+        blocks = g.split("menuentry")[1:]
+        self.assertIn("toram", blocks[0])
+        self.assertIn("nomodeset", blocks[1])
+        self.assertNotIn("quiet", blocks[2])
+
+    def test_hdparm_nvme_kept(self):
+        removed = read("remove-destructive.txt")
+        for t in ("/usr/sbin/hdparm", "/usr/sbin/nvme", "/usr/sbin/sedutil-cli"):
+            self.assertNotIn(t + "\n", removed)
+        for t in ("/usr/bin/dd", "/usr/sbin/wipefs", "/usr/sbin/blkdiscard", "/usr/bin/shred"):
+            self.assertIn(t + "\n", removed)
+
+    def test_packages_have_read_tools_and_screen(self):
+        pk = {l.split()[0] for l in read("packages.txt").splitlines() if l.strip() and not l.startswith("#")}
+        for p in ("hdparm", "nvme-cli", "smartmontools", "mmc-utils", "sedutil", "chromium", "cage", "python3"):
+            self.assertIn(p, pk)
+        self.assertNotIn("network-manager", pk)   # part 1 is fully offline
+
+    def test_build_runs_safety_checks(self):
+        b = read("build.sh")
+        self.assertIn('verify-image.sh" "$ROOT"', b)
+        self.assertIn('check-layout.sh" "$IMG"', b)
+        self.assertIn(".disk/nexwipe-eraser", b)
+
+
+if __name__ == "__main__":
+    unittest.main()

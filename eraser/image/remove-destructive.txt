@@ -1,0 +1,32 @@
+# Removed from the eraser image: tools that can erase, trim, zone-reset, overwrite, partition or format storage and
+# that the engine never needs. Kept on purpose (read forms only, enforced by the allow-list): hdparm nvme sedutil-cli mmc.
+/usr/sbin/blkdiscard
+/usr/sbin/blkzone
+/usr/sbin/fstrim
+/usr/sbin/wipefs
+/usr/sbin/mkfs
+/usr/sbin/mkswap
+/usr/sbin/fdisk
+/usr/sbin/sfdisk
+/usr/sbin/cfdisk
+/usr/sbin/mke2fs
+/usr/sbin/debugfs
+/usr/sbin/resize2fs
+/usr/sbin/tune2fs
+/usr/sbin/e2fsck
+/usr/sbin/badblocks
+/usr/sbin/e2image
+/usr/sbin/mkfs.ext2
+/usr/sbin/mkfs.ext3
+/usr/sbin/mkfs.ext4
+/usr/sbin/fsck
+/usr/bin/dd
+/usr/bin/shred
+/usr/bin/truncate
+/usr/sbin/sgdisk
+/usr/sbin/parted
+/usr/sbin/cryptsetup
+/usr/bin/sg_sanitize
+/usr/bin/sg_format
+/usr/bin/sg_raw
+/usr/bin/sg_write_same

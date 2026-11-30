@@ -1,0 +1,55 @@
+# Builds the NexWipe Eraser preview image (detection only, no erasing) on a GitHub Linux machine.
+# Separate from "Build NexWipe stick image" (the read-only station): different image, never uploaded to the app.
+# Result: Actions run page -> Artifacts -> nexwipe-eraser-preview-<commit> (.img.xz for a stick, vm-test for QEMU).
+name: Build NexWipe Eraser image
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - eraser/**
+      - .github/workflows/eraser-image.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Eraser engine tests (includes the erase-command safety checks)
+        working-directory: eraser
+        run: python3 -m unittest discover -s tests
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends debootstrap debian-archive-keyring \
+            squashfs-tools gdisk dosfstools mtools e2fsprogs xz-utils
+
+      - name: Build image (includes the no-erase-tools check)
+        run: sudo ./eraser/image/build.sh
+
+      - name: Build virtual-laptop test variant (same system, messages on the serial port)
+        run: sudo ROOTFS_READY=1 ND_VARIANT=vm-test ./eraser/image/build.sh
+
+      - name: Compress and fingerprint
+        working-directory: eraser/image/build
+        run: |
+          sudo xz -T0 -6 -k ./*.img
+          sudo sh -c 'sha256sum ./*.img.xz > image-xz.sha256'
+          cat ./*.sha256 components.sha256
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexwipe-eraser-preview-${{ github.sha }}
+          retention-days: 30
+          compression-level: 0
+          path: |
+            eraser/image/build/*.img.xz
+            eraser/image/build/*.sha256
+            eraser/image/build/installed-packages.txt
