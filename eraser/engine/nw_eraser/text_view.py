@@ -1,0 +1,71 @@
+"""Plain-text fallback screen for tty1, used when the graphical screen cannot start on a laptop's graphics."""
+from __future__ import annotations
+
+import json
+import textwrap
+import time
+import urllib.request
+
+TAG = {"block": "BLOCK", "warn": "WARN ", "info": "info "}
+
+
+def gb(n) -> str:
+    return f"{round(n / 1e9)} GB" if n else "size unknown"
+
+
+def _wrap(prefix: str, text: str, width: int) -> list:
+    return textwrap.wrap(text, width, initial_indent=prefix, subsequent_indent=" " * len(prefix))
+
+
+def _health(d: dict) -> str:
+    h = d.get("health") or {}
+    if h.get("value") is None:
+        return f"Health: unknown ({h['unknown']})" if h.get("unknown") else "Health: not read"
+    val = h["value"]
+    out = "Health: " + {True: "passed", False: "FAILED"}.get(val.get("health_passed"), "no verdict")
+    if val.get("percent_used") is not None:
+        out += f", {val['percent_used']}% worn"
+    if val.get("temperature_c") is not None:
+        out += f", {val['temperature_c']} C"
+    return out
+
+
+def render(rep: dict, width: int = 80) -> str:
+    m = rep.get("machine") or {}
+    lines = [f"NexWipe Eraser {rep.get('version', '')} - preview, no erasing".strip(),
+             "This stick cannot erase. It only shows what it finds.",
+             " ".join(x for x in (m.get("manufacturer"), m.get("model")) if x) or "Laptop model not reported", ""]
+    for x in rep.get("machine_warnings", []):
+        lines += _wrap(f"[{TAG[x['level']]}] ", x["text"], width)
+    drives = rep.get("drives", [])
+    lines += ["", f"Drives: {len(drives)}" if drives else "No internal drives found.", ""]
+    for d in drives:
+        lines.append(f"{d['id']}  {d.get('kind', '')}  {d.get('model') or 'model unknown'}  {gb(d.get('capacity_bytes'))}"[:width])
+        lines.append(f"    Serial: {d.get('serial') or 'not reported'}   {_health(d)}"[:width])
+        for x in d.get("warnings", []):
+            lines += _wrap(f"    [{TAG[x['level']]}] ", x["text"], width)
+        lines.append("")
+    for h in rep.get("hidden_removable", []):
+        lines.append(f"Hidden: {h.get('model') or h.get('name')} {gb(h.get('size_bytes'))} (removable, will not be erased)"[:width])
+    return "\n".join(lines)
+
+
+def render_state(state: dict, width: int = 80) -> str:
+    if state.get("state") == "ready":
+        return render(state["report"], width)
+    if state.get("state") == "error":
+        return "NexWipe Eraser - preview, no erasing\n\nThe drive scan stopped with an error:\n" + "\n".join(
+            textwrap.wrap(state.get("reason", "unknown"), width))
+    return "NexWipe Eraser - preview, no erasing\n\nScanning drives..."
+
+
+def loop(url: str = "http://127.0.0.1:8088/api/drives", every: int = 10) -> None:
+    """Show the engine's current state on the console, refreshed every few seconds."""
+    while True:
+        try:
+            with urllib.request.urlopen(url, timeout=5) as r:
+                text = render_state(json.loads(r.read()))
+        except OSError as e:
+            text = f"NexWipe Eraser - preview, no erasing\n\nWaiting for the drive scanner to start ({e.__class__.__name__})..."
+        print("\033[H\033[2J" + text, flush=True)
+        time.sleep(every)

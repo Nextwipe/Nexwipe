@@ -1,4 +1,4 @@
-"""python3 -m nw_eraser serve | json   (NW_ROOT=<fake tree> reads a test tree instead of this machine)"""
+"""python3 -m nw_eraser serve | json | text   (NW_ROOT=<fake tree> reads a test tree instead of this machine)"""
 import json
 import os
 import sys
@@ -21,7 +21,11 @@ def main(argv: list) -> int:
         screen = os.environ.get("NW_SCREEN", os.path.join(os.path.dirname(__file__), "..", "..", "screen"))
         make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088"))).serve_forever()
         return 0
-    print("usage: python3 -m nw_eraser serve|json", file=sys.stderr)
+    if cmd == "text":
+        from .text_view import loop
+        loop(f"http://127.0.0.1:{os.environ.get('NW_PORT', '8088')}/api/drives")
+        return 0
+    print("usage: python3 -m nw_eraser serve|json|text", file=sys.stderr)
     return 2
 
 

@@ -65,6 +65,13 @@ _LABELS = {"hpa": "hidden area (HPA)", "dco": "hidden area (DCO)", "passwords": 
            "write_protect": "NVMe write protection", "emmc": "eMMC details"}
 
 
+_SEVERITY = {"block": 0, "warn": 1, "info": 2}
+
+
+def by_severity(ws: list) -> list:
+    return sorted(ws, key=lambda x: _SEVERITY[x["level"]])   # stable: same-level order kept
+
+
 def warning(code: str, text: str = "") -> dict:
     level, default = WARNINGS[code]
     return {"code": code, "level": level, "text": text or default}
@@ -164,7 +171,7 @@ def _drive_warnings(d: dict, flags: list) -> list:
         if (x["code"], x["text"]) not in seen:
             seen.add((x["code"], x["text"]))
             unique.append(x)
-    return unique
+    return by_severity(unique)
 
 
 def _kind(d: dict) -> str:
@@ -252,4 +259,4 @@ def detect_all(root: str = "/", run=allowlist.run) -> dict:
     if source == "virtual":
         mw.append(warning("virtual_machine"))
     return {"version": VERSION, "scanned_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "machine": machine, "machine_warnings": mw, "drives": drives, "hidden_removable": hidden}
+            "machine": machine, "machine_warnings": by_severity(mw), "drives": drives, "hidden_removable": hidden}

@@ -79,6 +79,15 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(hpa["level"], "warn")
         self.assertIn("hidden", hpa["text"].lower())
 
+    def test_most_serious_warnings_first(self):
+        build(self.root, raid=True, other_usb=True)
+        r = self.detect(runner(dict(SATA_HPA, **{"sedutil-cli --query /dev/sda": fx("sedutil-query-opal-locked.txt")})))
+        order = {"block": 0, "warn": 1, "info": 2}
+        for ws in [r["machine_warnings"]] + [d["warnings"] for d in r["drives"]]:
+            levels = [order[x["level"]] for x in ws]
+            self.assertEqual(levels, sorted(levels))
+        self.assertEqual(r["drives"][1]["warnings"][0]["code"], "tcg_locked")
+
     def test_only_boot_stick(self):
         build(self.root, nvme=False, sata=False)
         r = self.detect()

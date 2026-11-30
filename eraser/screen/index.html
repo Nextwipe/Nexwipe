@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexWipe Eraser</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">N</span> NexWipe Eraser <span class="badge">preview · no erasing</span></div>
+  <div class="ver" id="version"></div>
+</header>
+<p class="banner" role="note">This stick cannot erase. It only shows what it finds.</p>
+<main>
+  <section id="machine" class="machine" aria-label="Laptop"></section>
+  <section id="machine-warnings" aria-label="Laptop warnings"></section>
+  <div class="listhead">
+    <h1 id="count">Scanning drives…</h1>
+    <button id="rescan" type="button" hidden>Scan again</button>
+  </div>
+  <section id="drives" aria-live="polite"></section>
+  <p id="hidden" class="hidden-media"></p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
