@@ -1,0 +1,29 @@
+"""python3 -m nw_eraser serve | json   (NW_ROOT=<fake tree> reads a test tree instead of this machine)"""
+import json
+import os
+import sys
+
+from . import report
+
+
+def main(argv: list) -> int:
+    root = os.environ.get("NW_ROOT", "/")
+    detect = lambda: report.detect_all(root)  # noqa: E731
+    cmd = argv[0] if argv else ""
+    if cmd == "json":
+        rep = detect()
+        summary = " ".join(f"{d['id']}={d.get('model') or '?'}" for d in rep["drives"])
+        print(f"nw-eraser drives: {len(rep['drives'])} {summary}".rstrip(), file=sys.stderr)
+        print(json.dumps(rep, indent=2))
+        return 0
+    if cmd == "serve":
+        from .server import make_server
+        screen = os.environ.get("NW_SCREEN", os.path.join(os.path.dirname(__file__), "..", "..", "screen"))
+        make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088"))).serve_forever()
+        return 0
+    print("usage: python3 -m nw_eraser serve|json", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

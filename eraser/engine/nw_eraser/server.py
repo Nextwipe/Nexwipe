@@ -1,0 +1,112 @@
+"""
+Local web server for the laptop screen: serves the page and GET /api/drives on 127.0.0.1 only.
+
+It only hands out information. Every method except GET is refused, files come only from the screen folder,
+and requests naming any host other than this laptop are refused (stops look-alike-name tricks).
+The scan runs in the background, so a slow or dying drive never freezes the screen.
+"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlsplit
+
+from . import report
+
+HOST = "127.0.0.1"
+
+
+class Scan:
+    def __init__(self, detect):
+        self.detect = detect
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+        self.state: dict = {"state": "scanning"}
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        with self.lock:
+            if self._thread and self._thread.is_alive():
+                return   # a scan is already running
+            self.done.clear()
+            self.state = {"state": "scanning"}
+            self._thread = threading.Thread(target=self._run, daemon=True)
+            self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            rep = self.detect()
+            state = {"state": "ready", "report": rep}
+            summary = " ".join(f"{d.get('id')}={d.get('model') or '?'}" for d in rep.get("drives", []))
+            print(f"nw-eraser drives: {len(rep.get('drives', []))} {summary}".rstrip(), file=sys.stderr, flush=True)
+        except Exception as e:  # noqa: BLE001 - the screen shows the reason instead of hanging
+            state = {"state": "error", "reason": f"{e.__class__.__name__}: {e}"[:300]}
+            print(f"nw-eraser scan error: {state['reason']}", file=sys.stderr, flush=True)
+        with self.lock:
+            self.state = state
+            self.done.set()
+
+
+def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088) -> ThreadingHTTPServer:
+    screen_dir = os.path.realpath(screen_dir)
+    scan = Scan(detect)
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "nw-eraser"
+        sys_version = ""
+
+        def log_message(self, *args):  # keep the console quiet; scans log their own summary line
+            pass
+
+        def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for k, val in (extra or {}).items():
+                self.send_header(k, val)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _refuse(self, code: int):
+            self._send(code, f"{code}\n".encode(), "text/plain")
+
+        def _host_ok(self) -> bool:
+            port_ = self.server.server_address[1]
+            return (self.headers.get("Host") or "") in (f"127.0.0.1:{port_}", f"localhost:{port_}")
+
+        def do_GET(self):
+            if not self._host_ok():
+                return self._refuse(403)
+            url = urlsplit(self.path)
+            if url.path == "/api/drives":
+                if url.query == "rescan=1":
+                    scan.start()
+                with scan.lock:
+                    body = json.dumps(scan.state).encode()
+                return self._send(200, body, "application/json", {"Cache-Control": "no-store"})
+            rel = unquote(url.path).lstrip("/") or "index.html"
+            full = os.path.realpath(os.path.join(screen_dir, rel))
+            if not full.startswith(screen_dir + os.sep) or not os.path.isfile(full):
+                return self._refuse(404)
+            with open(full, "rb") as f:
+                body = f.read()
+            ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+            if ctype.startswith("text/") or ctype.endswith("javascript"):
+                ctype += "; charset=utf-8"
+            self._send(200, body, ctype)
+
+        def _no(self):
+            self._refuse(405)
+
+        do_POST = do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _no
+
+    srv = ThreadingHTTPServer((HOST, port), Handler)
+    srv.daemon_threads = True
+    srv.scan = scan
+    scan.start()
+    return srv
