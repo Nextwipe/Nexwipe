@@ -1,0 +1,7 @@
+# Hybrid drives (SSHD: spinning disk + flash cache), matched against the drive model (case-insensitive regex).
+# Stage 2 of hybrid detection (plan step 05 row 15); editable on the Prepare stick page later.
+^ST\d+LX\d+
+^ST\d+DX\d+
+^ST\d+LM0[0-9]{2}.*SSHD
+WD\d+.*SSHD
+SSHD
