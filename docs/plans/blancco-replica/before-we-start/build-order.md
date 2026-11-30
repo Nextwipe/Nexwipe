@@ -10,17 +10,21 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 - Test lab collected and labelled ([test-lab.md](test-lab.md)).
 - Safety rules agreed and the AGENTS.md change approved ([safety-rules.md](safety-rules.md), plan step 18).
 
-## Where we are (2026-11-27)
+## Where we are (2026-11-30)
 - All owner decisions made ([owner-decisions.md](owner-decisions.md)); AGENTS.md eraser rule applied.
-- Owner chose to start building now and ask the IT warehouse for test laptops only when a step needs real hardware.
-- **Next piece: Milestone 1, part 1 — the stick boots and lists every drive (no erasing yet).** Design written, waiting
-  for owner approval: [`docs/superpowers/specs/2026-11-27-eraser-m1-part1-boot-and-detect-design.md`](../../../superpowers/specs/2026-11-27-eraser-m1-part1-boot-and-detect-design.md).
-- Work branch: `eraser-m1-boot-detect` (nothing committed yet).
+- **Milestone 1, part 1 done** (branch `eraser-m1-boot-detect`): the eraser stick starts the Dell Inspiron 3585 test laptop
+  into the graphical page and lists its drive with health and warnings; no erasing. Evidence:
+  [`eraser/tests/lab/2026-11-30-dell-inspiron-3585.md`](../../../../eraser/tests/lab/2026-11-30-dell-inspiron-3585.md).
+  Owner decision 2026-11-30: start-up tests run on the Dell, not on virtual laptops on the owner's Mac.
+- **Next: part 2 (unlocking).** First item: the stick does not yet recognise itself after start-up (it safely excludes
+  every USB device instead); must be fixed before any erasing.
+- Lab checks still open: sedutil Pyrite/Ruby/Block SID codes, NVMe boot partitions, NVMe write protection, Chromium
+  graphics on other laptops (Intel, other makers), SATA drives.
 
 ### Milestone 1 broken into parts
 | Part | What | Needs real laptop? |
 |---|---|---|
-| 1 | Eraser stick boots, graphical screen lists all drives + warnings (no erasing) | No (virtual laptop); real laptop optional |
+| 1 | Eraser stick boots, graphical screen lists all drives + warnings (no erasing) — **done 2026-11-30** | Tested on the Dell Inspiron 3585 |
 | 2 | Unlocking: freeze-lock sleep/wake, HPA/DCO removal | Yes (freeze lock only happens on real laptops) |
 | 3 | Overwrite engine + NIST Clear + verification + result rules, on virtual disks first | Virtual first, then a DISPOSABLE drive |
 | 4 | Firmware commands (ATA Secure Erase/Sanitize, NVMe Format/Sanitize) + NIST Purge + NexWipe SSD method | Yes, DISPOSABLE drives |
