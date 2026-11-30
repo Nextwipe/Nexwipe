@@ -1,0 +1,10 @@
+/dev/sda ATA Samsung SSD 860 EVO 500GB RVT04B6Q S3Z1NB0K000000
+TPer function (0x0001)
+    ACKNAK = N, ASYNC = N. BufferManagement = N, comIDManagement  = N, Streaming = Y, SYNC = Y
+Locking function (0x0002)
+    Locked = N, LockingEnabled = Y, LockingSupported = Y, MBRDone = N, MBREnabled = Y, MediaEncrypt = Y
+Geometry function (0x0003)
+    Align = Y, Alignment Granularity = 8 (4096), Logical Block size = 512, Lowest Aligned LBA = 0
+Opal 2.0 function (0x0203)
+    Base comID = 0x1000, Initial PIN = 0x0, Reverted PIN = 0x0, comIDs = 1
+    Locking Admins = 4, Locking Users = 9, Range Crossing = N

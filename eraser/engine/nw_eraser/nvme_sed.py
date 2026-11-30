@@ -1,0 +1,135 @@
+"""
+NVMe areas where data may remain, self-encrypting drive (TCG) state and eMMC RPMB — read-only.
+
+Every value is v(value, source) or unknown(reason). Lessons from a real Dell Inspiron 3585 (tests/fixtures/real/):
+some drives reject "list all allocated namespaces", Secure Boot blocks reading controller registers, and nvme-cli
+can crash on the write-protect query — each becomes "unknown", never a guess.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Optional
+
+from .ata import unknown, v
+
+BOOT_UNKNOWN = "boot partition presence unknown — may hold system data"
+
+
+def _json(raw: str) -> Optional[dict]:
+    try:
+        js = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    return js if isinstance(js, dict) and "error" not in js else None
+
+
+# ------------------------------------------------------------------ NVMe
+def parse_id_ctrl(js: dict) -> Optional[dict]:
+    try:
+        return {"unallocated_bytes": int(js["unvmcap"]), "rpmb_units": int(js["rpmbs"]) & 0x7,
+                "namespace_count": int(js["nn"]), "write_protect_supported": bool(int(js["nwpc"]) & 0x1)}
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def parse_regs(js: Optional[dict]) -> Optional[dict]:
+    """Controller CAP register bit 45 (BPS): boot partitions supported."""
+    if not js or "cap" not in js:
+        return None
+    try:
+        return {"boot_partitions": bool(int(js["cap"]) >> 45 & 1)}
+    except (TypeError, ValueError):
+        return None
+
+
+def _nsids(js: Optional[dict]) -> Optional[list]:
+    if not js or not isinstance(js.get("nsid_list"), list):
+        return None
+    return sorted(int(n["nsid"]) for n in js["nsid_list"])
+
+
+def namespaces(ctrl: str, block_devs: list, run) -> dict:
+    raw, why = run(["nvme", "list-ns", f"/dev/{ctrl}", "-o", "json"])
+    attached = None if why else _nsids(_json(raw))
+    if attached is None:
+        return unknown(why or "unrecognised nvme output")
+    out: dict = {"attached": attached,
+                 "attached_without_block_device": [n for n in attached if f"{ctrl}n{n}" not in block_devs]}
+    raw, why = run(["nvme", "list-ns", f"/dev/{ctrl}", "-a", "-o", "json"])
+    allocated = None if why else _nsids(_json(raw))
+    if allocated is None:
+        out["allocated"] = out["detached"] = unknown(f"drive did not list allocated namespaces ({why or 'unrecognised output'})")
+    else:
+        out["allocated"] = allocated
+        out["detached"] = [n for n in allocated if n not in attached]
+    return v(out, "nvme list-ns")
+
+
+def nvme_extras(disk: str, run, block_devs: list) -> dict:
+    ctrl = re.sub(r"n\d+$", "", disk)
+    raw, why = run(["nvme", "id-ctrl", f"/dev/{ctrl}", "-o", "json"])
+    areas = None if why else parse_id_ctrl(_json(raw) or {})
+    out = {"areas": v(areas, "nvme id-ctrl") if areas else unknown(why or "unrecognised nvme output")}
+    out["namespaces"] = namespaces(ctrl, block_devs, run)
+
+    raw, why = run(["nvme", "show-regs", f"/dev/{ctrl}", "-o", "json"])
+    regs = None if why else parse_regs(_json(raw))
+    out["boot_partitions"] = v(regs, "nvme show-regs") if regs else unknown(BOOT_UNKNOWN)
+
+    if not areas:
+        out["write_protect"] = unknown("controller identify not readable")
+    elif not areas["write_protect_supported"]:
+        out["write_protect"] = v({"supported": False}, "nvme id-ctrl")
+    else:
+        raw, why = run(["nvme", "get-feature", f"/dev/{disk}", "-f", "0x84", "-o", "json"])
+        js = None if why else _json(raw)
+        state = None if js is None else js.get("result", js.get("value"))   # output shape: confirm in lab
+        out["write_protect"] = (unknown(why or "unrecognised nvme output") if state is None
+                                else v({"supported": True, "protected": int(state) != 0}, "nvme get-feature 0x84"))
+    return out
+
+
+# ------------------------------------------------------------------ self-encrypting drives (TCG)
+# Level 0 discovery feature codes as printed by sedutil-cli --query. Opalite/Pyrite/Ruby/Block SID: confirm in lab.
+_TCG = [("0x0203", "opal2"), ("0x0200", "opal1"), ("0x0100", "enterprise"), ("0x0301", "opalite"),
+        ("0x0302", "pyrite"), ("0x0303", "pyrite"), ("0x0304", "ruby")]
+
+
+def _yn(text: str, key: str) -> Optional[bool]:
+    m = re.search(rf"\b{key}\s*=\s*([YN])\b", text)
+    return None if not m else m.group(1) == "Y"
+
+
+def parse_sedutil(text: str) -> Optional[dict]:
+    text = text or ""
+    if re.search(r"is NOT OPAL|not an? OPAL", text, re.I):
+        return {"tcg": "none"}
+    tcg = next((name for code, name in _TCG if code in text), None)
+    if tcg is None:
+        return None
+    out: dict = {"tcg": tcg}
+    for key, name in (("LockingEnabled", "locking_enabled"), ("Locked", "locked"), ("MBREnabled", "mbr_shadow")):
+        val = _yn(text, key)
+        if val is not None:
+            out[name] = val
+    if "0x0402" in text:
+        out["block_sid"] = bool(_yn(text, "SID Blocked State"))
+    return out
+
+
+def sed_extras(disk: str, run) -> dict:
+    raw, why = run(["sedutil-cli", "--query", f"/dev/{disk}"])
+    if why:
+        return unknown(why)
+    p = parse_sedutil(raw)
+    return v(p, "sedutil-cli --query") if p else unknown("unrecognised sedutil output")
+
+
+# ------------------------------------------------------------------ eMMC
+def emmc_extras(disk: str, run) -> dict:
+    raw, why = run(["mmc", "extcsd", "read", f"/dev/{disk}"])
+    if why:
+        return unknown(why)
+    m = re.search(r"RPMB_SIZE_MULT\]:\s*0x([0-9a-fA-F]+)", raw or "")
+    return v({"rpmb_bytes": int(m.group(1), 16) * 128 * 1024}, "mmc extcsd") if m else unknown("unrecognised mmc output")

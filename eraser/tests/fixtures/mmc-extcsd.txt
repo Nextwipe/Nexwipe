@@ -1,0 +1,8 @@
+=============================================
+  Extended CSD rev 1.8 (MMC 5.1)
+=============================================
+
+Card Supported Command sets [S_CMD_SET: 0x01]
+Boot partition size [BOOT_SIZE_MULTI: 0x20]
+RPMB Size [RPMB_SIZE_MULT]: 0x20
+Partitioning Support [PARTITIONING_SUPPORT]: 0x07

@@ -1,0 +1,9 @@
+/dev/sdb ATA SEAGATE ST1000NM0000 0001 Z1W00000
+TPer function (0x0001)
+    ACKNAK = N, ASYNC = N. BufferManagement = N, comIDManagement  = N, Streaming = Y, SYNC = Y
+Locking function (0x0002)
+    Locked = N, LockingEnabled = N, LockingSupported = Y, MBRDone = N, MBREnabled = N, MediaEncrypt = Y
+Enterprise function (0x0100)
+    Base comID = 0x07fe, comIDs = 1, Range Crossing = N
+Block SID Authentication function (0x0402)
+    SID Blocked State = Y, Hardware Reset = N
