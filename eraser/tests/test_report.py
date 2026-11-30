@@ -95,6 +95,13 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(r["hidden_removable"], [])
         self.assertIn("no_internal_drives", codes(r["machine_warnings"]))
 
+    def test_boot_stick_found_after_toram(self):
+        # toram lets go of the live medium; the stick's own NW-ERASER section stays mounted read-only.
+        build(self.root, nvme=False, sata=False, boot_mount="/var/lib/nweraser")
+        r = self.detect()
+        self.assertEqual(r["hidden_removable"], [])
+        self.assertNotIn("boot_medium_not_identified", codes(r["machine_warnings"]))
+
     def test_removable_hidden(self):
         build(self.root, other_usb=True)
         r = self.detect()

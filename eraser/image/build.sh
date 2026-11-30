@@ -79,7 +79,8 @@ echo "NW_ERASER_IMAGE=${VERSION}-${VARIANT} SNAPSHOT=${SNAPSHOT}" > "$ROOT/etc/n
 echo "nexwipe-eraser" > "$ROOT/etc/hostname"
 in_root useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --groups video,render,input nwscreen 2>/dev/null \
   || in_root usermod -aG video,render,input nwscreen
-in_root systemctl enable nw-engine.service nw-screen.service >/dev/null
+chmod 755 "$ROOT/usr/local/sbin/nw-diag"
+in_root systemctl enable nw-engine.service nw-screen.service var-lib-nweraser.mount nw-diag.service >/dev/null
 in_root systemctl mask getty@tty1.service serial-getty@ttyS0.service autovt@.service >/dev/null 2>&1 || true
 in_root passwd -l root >/dev/null
 rm -f "$ROOT/etc/machine-id"; : > "$ROOT/etc/machine-id"

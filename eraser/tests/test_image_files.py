@@ -64,7 +64,8 @@ class RecipeTest(unittest.TestCase):
         g = read("grub.cfg")
         entries = re.findall(r'menuentry "([^"]+)"', g)
         self.assertEqual(entries, ["Start NexWipe Eraser", "Start NexWipe Eraser - safe graphics",
-                                   "Start NexWipe Eraser - show startup messages"])
+                                   "Start NexWipe Eraser - show startup messages",
+                                   "Start NexWipe Eraser - save diagnostic log"])
         self.assertIn("set timeout=5", g)
         self.assertIn("set timeout_style=hidden", g)
         self.assertIn("search --no-floppy --set=root --file /.disk/nexwipe-eraser", g)
@@ -72,6 +73,26 @@ class RecipeTest(unittest.TestCase):
         self.assertIn("toram", blocks[0])
         self.assertIn("nomodeset", blocks[1])
         self.assertNotIn("quiet", blocks[2])
+        self.assertNotIn("quiet", blocks[3])
+        self.assertIn("nw.diag", blocks[3])
+        self.assertNotIn("nw.diag", "".join(blocks[:3]))
+
+    def test_stick_section_mounted_read_only(self):
+        u = read("rootfs/etc/systemd/system/var-lib-nweraser.mount")
+        self.assertIn("What=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e2", u)
+        self.assertIn("Where=/var/lib/nweraser", u)
+        self.assertRegex(u, r"Options=ro,noload,")
+        self.assertIn("var-lib-nweraser.mount", read("rootfs/etc/systemd/system/nw-engine.service"))
+        self.assertIn("var-lib-nweraser.mount", read("build.sh"))
+
+    def test_diag_log_only_from_its_menu_entry(self):
+        u = read("rootfs/etc/systemd/system/nw-diag.service")
+        self.assertIn("ConditionKernelCommandLine=nw.diag", u)
+        s = read("rootfs/usr/local/sbin/nw-diag")
+        # writes only to the stick's own visible section, found by its fixed partition id
+        self.assertIn("/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1", s)
+        self.assertEqual(re.findall(r"/dev/(?:sd|nvme|mmcblk)\w*", s), [])
+        self.assertIn("nw-diag.service", read("build.sh"))
 
     def test_hdparm_nvme_kept(self):
         removed = read("remove-destructive.txt")

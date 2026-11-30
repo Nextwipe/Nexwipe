@@ -208,12 +208,17 @@ def _machine(s: discovery.Sys, system: dict) -> dict:
     return m
 
 
+# toram unmounts the live medium; the stick's own NW-ERASER section (mounted read-only by
+# var-lib-nweraser.mount) still identifies the boot stick.
+BOOT_MOUNTS = ("/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/var/lib/nweraser")
+
+
 def detect_all(root: str = "/", run=allowlist.run) -> dict:
     run = _guarded(run)
     text_run = lambda argv: run(argv)[0]  # noqa: E731 - the frozen station code expects run() -> stdout
     s = discovery.Sys(root, text_run)
     system, sys_flags = discovery.discover_system(s)
-    boot = discovery.find_boot_medium(s)
+    boot = discovery.find_boot_medium(s, BOOT_MOUNTS)
     names = [n for n in s.listdir("/sys/block") if not n.startswith(discovery.SKIP_PREFIXES) and s.exists("/sys/block", n, "device")]
     drives, hidden = [], []
     for name in names:

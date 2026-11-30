@@ -31,7 +31,7 @@ def disk(root, devdir, name, dev, size, removable="0", rotational="0", device_fi
 
 
 def build(root, *, nvme=True, sata=True, boot_usb=True, other_usb=False, mem_kb=16127236, raid=False,
-          nvme_model="SAMSUNG MZVLB512HBJQ-000L7", sata_model="Samsung SSD 860 EVO 500GB", tpm=True, battery=True):
+          nvme_model="SAMSUNG MZVLB512HBJQ-000L7", sata_model="Samsung SSD 860 EVO 500GB", tpm=True, battery=True, boot_mount="/run/live/medium"):
     w(root, "/sys/class/dmi/id/sys_vendor", "Dell Inc.")
     w(root, "/sys/class/dmi/id/product_name", "Latitude 5420")
     w(root, "/sys/class/dmi/id/product_serial", "7XK2Q93")
@@ -56,7 +56,7 @@ def build(root, *, nvme=True, sata=True, boot_usb=True, other_usb=False, mem_kb=
         w(root, f"{b}/sdb1/dev", "8:17")
         link(root, "/sys/dev/block/8:17", f"{b}/sdb1")
         w(root, "/run/udev/data/b8:16", "E:ID_SERIAL_SHORT=4C530001234567\nE:ID_MODEL=NexWipe_Stick\n")
-        mi += "30 22 8:17 / /run/live/medium ro,noatime - vfat /dev/sdb1 ro\n"
+        mi += f"30 22 8:17 / {boot_mount} ro,noatime - vfat /dev/sdb1 ro\n"
     if other_usb:
         o = "/sys/devices/pci0000:00/0000:00:14.0/usb2/2-2/2-2:1.0/host7/target7:0:0/7:0:0:0"
         disk(root, o, "sdd", "8:48", 15000000, removable="1")

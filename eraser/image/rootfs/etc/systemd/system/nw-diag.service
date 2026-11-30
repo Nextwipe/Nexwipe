@@ -1,0 +1,11 @@
+[Unit]
+Description=NexWipe Eraser diagnostic log (only from the "save diagnostic log" menu entry)
+ConditionKernelCommandLine=nw.diag
+After=nw-engine.service nw-screen.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nw-diag
+
+[Install]
+WantedBy=multi-user.target

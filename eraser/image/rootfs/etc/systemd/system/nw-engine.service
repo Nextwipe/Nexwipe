@@ -1,7 +1,7 @@
 [Unit]
 Description=NexWipe Eraser engine (drive detection + local screen server on 127.0.0.1:8088; no erasing)
-After=systemd-udev-settle.service
-Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service var-lib-nweraser.mount
+Wants=systemd-udev-settle.service var-lib-nweraser.mount
 
 [Service]
 Type=simple

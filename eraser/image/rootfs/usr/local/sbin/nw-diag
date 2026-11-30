@@ -1,0 +1,27 @@
+#!/bin/sh
+# Runs only from the "save diagnostic log" menu entry. Saves one text file to this stick's visible NEXWIPE
+# section (found by its fixed partition id). Never writes to any other drive.
+sleep 120
+P1=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1
+M=/run/nw-diag
+say() { printf '\033[2J\033[H\n  NexWipe Eraser - diagnostic log\n\n  %s\n' "$1" > /dev/tty1; }
+systemctl stop nw-screen.service nw-text.service
+chvt 1
+mkdir -p "$M"
+mount -t vfat -o rw,nosuid,nodev,noexec "$P1" "$M" || { say "Could not open the stick to save the log."; exit 1; }
+F="$M/nexwipe-log-$(date +%Y%m%d-%H%M%S).txt"
+{
+  for c in "cat /proc/cmdline" "uname -a" "cat /etc/nw-eraser/image-release" "ls -l /sys/class/drm" \
+           "systemctl --failed --no-pager" \
+           "systemctl status nw-engine nw-screen nw-text var-lib-nweraser.mount --no-pager -l" \
+           "journalctl -b --no-pager -o short-monotonic"; do
+    echo "===== $c"; $c 2>&1
+  done
+  echo "===== PCI devices (vendor device class driver)"
+  for d in /sys/bus/pci/devices/*; do
+    echo "${d##*/} $(cat "$d/vendor" "$d/device" "$d/class" | tr '\n' ' ')$(basename "$(readlink "$d/driver")" 2>/dev/null)"
+  done
+} > "$F" 2>&1
+sync; umount "$M"
+say "Log saved to the stick: ${F##*/}
+  You can turn the laptop off (hold the power button)."
