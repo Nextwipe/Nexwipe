@@ -2,6 +2,8 @@
 Description=NexWipe Eraser plain-text screen on tty1 (used when the graphical screen cannot start)
 After=nw-engine.service
 Conflicts=getty@tty1.service
+# Graphical retries hang up tty1 and kill this screen; never stop bringing it back.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

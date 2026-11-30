@@ -85,6 +85,15 @@ class RecipeTest(unittest.TestCase):
         self.assertIn("var-lib-nweraser.mount", read("rootfs/etc/systemd/system/nw-engine.service"))
         self.assertIn("var-lib-nweraser.mount", read("build.sh"))
 
+    def test_chromium_has_writable_home(self):
+        # Dell 3585 log: HOME=/nonexistent -> "chrome_crashpad_handler: --database is required" -> chromium trap.
+        u = read("rootfs/etc/systemd/system/nw-screen.service")
+        self.assertIn("Environment=HOME=/tmp/nw-chromium", u)
+
+    def test_text_screen_never_gives_up(self):
+        # each graphical retry hangs up tty1; the text screen must keep coming back afterwards
+        self.assertIn("StartLimitIntervalSec=0", read("rootfs/etc/systemd/system/nw-text.service"))
+
     def test_diag_log_only_from_its_menu_entry(self):
         u = read("rootfs/etc/systemd/system/nw-diag.service")
         self.assertIn("ConditionKernelCommandLine=nw.diag", u)
