@@ -98,9 +98,37 @@ class ReportTest(unittest.TestCase):
     def test_boot_stick_found_after_toram(self):
         # toram lets go of the live medium; the stick's own NW-ERASER section stays mounted read-only.
         build(self.root, nvme=False, sata=False, boot_mount="/var/lib/nweraser")
+        # toram moves a tmpfs copy onto /run/live/medium (device 0:NN); it comes first in mountinfo
+        mi = os.path.join(self.root, "proc/self/mountinfo")
+        with open(mi) as f:
+            lines = f.read().splitlines(True)
+        with open(mi, "w") as f:
+            f.write(lines[0] + "25 22 0:30 / /run/live/medium ro - tmpfs tmpfs ro\n" + "".join(lines[1:]))
         r = self.detect()
         self.assertEqual(r["hidden_removable"], [])
         self.assertNotIn("boot_medium_not_identified", codes(r["machine_warnings"]))
+
+    def _mmc(self, card_type):
+        from fake_laptop import disk
+        m = "/sys/devices/pci0000:00/0000:00:1a.0/mmc_host/mmc0/mmc0:0001"
+        disk(self.root, m, "mmcblk0", "179:0", 61071360, device_files={"type": card_type, "name": "DG4064", "serial": "0x0001"})
+        return m
+
+    def test_emmc_boot_areas_not_listed(self):
+        build(self.root, nvme=False, sata=False)
+        m = self._mmc("MMC")
+        from fake_laptop import disk
+        for i, n in enumerate(("mmcblk0boot0", "mmcblk0boot1", "mmcblk0rpmb")):
+            disk(self.root, m, n, f"179:{8 + i}", 8192)
+        r = self.detect()
+        self.assertEqual([(d["name"], d["kind"]) for d in r["drives"]], [("mmcblk0", "eMMC")])
+
+    def test_sd_card_hidden(self):
+        build(self.root, nvme=False, sata=False)
+        self._mmc("SD")
+        r = self.detect()
+        self.assertEqual(r["drives"], [])
+        self.assertEqual([h["name"] for h in r["hidden_removable"]], ["mmcblk0"])
 
     def test_removable_hidden(self):
         build(self.root, other_usb=True)

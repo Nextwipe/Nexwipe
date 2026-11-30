@@ -32,6 +32,13 @@ class TextViewTest(unittest.TestCase):
         self.assertIn("BLOCK", t)
         self.assertNotIn("verified", t.lower())
 
+    def test_drive_strings_cannot_drive_the_terminal(self):
+        rep = {"version": "x", "machine": {}, "machine_warnings": [], "hidden_removable": [],
+               "drives": [{"id": "d1", "kind": "SATA SSD", "model": "EVIL\x1b[2J\x07", "serial": "S\x1b]0;x\x07", "warnings": []}]}
+        out = text_view.render(rep)
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\x07", out)
+
     def test_lines_fit_width(self):
         self.assertTrue(all(len(line) <= 80 for line in text_view.render(REPORT).splitlines()))
 

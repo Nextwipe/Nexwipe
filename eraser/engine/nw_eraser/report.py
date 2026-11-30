@@ -210,6 +210,7 @@ def _machine(s: discovery.Sys, system: dict) -> dict:
 
 # toram unmounts the live medium; the stick's own NW-ERASER section (mounted read-only by
 # var-lib-nweraser.mount) still identifies the boot stick.
+EMMC_AREA = re.compile(r"^mmcblk\d+(boot\d+|rpmb)$")  # an eMMC's boot/RPMB areas, reported on the eMMC itself
 BOOT_MOUNTS = ("/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/var/lib/nweraser")
 
 
@@ -218,8 +219,11 @@ def detect_all(root: str = "/", run=allowlist.run) -> dict:
     text_run = lambda argv: run(argv)[0]  # noqa: E731 - the frozen station code expects run() -> stdout
     s = discovery.Sys(root, text_run)
     system, sys_flags = discovery.discover_system(s)
-    boot = discovery.find_boot_medium(s, BOOT_MOUNTS)
-    names = [n for n in s.listdir("/sys/block") if not n.startswith(discovery.SKIP_PREFIXES) and s.exists("/sys/block", n, "device")]
+    # Each mount point on its own: after toram /run/live/medium is a tmpfs (0:NN) listed first, which hides the stick.
+    boot = next((b for mp in BOOT_MOUNTS if (b := discovery.find_boot_medium(s, (mp,)))["disk"]),
+                {"disk": None, "ancestor": None, "method": "not_found"})
+    names = [n for n in s.listdir("/sys/block") if not n.startswith(discovery.SKIP_PREFIXES)
+             and not EMMC_AREA.match(n) and s.exists("/sys/block", n, "device")]
     drives, hidden = [], []
     for name in names:
         found, flags = discovery.discover_drives(_OneDisk(root, text_run, only=name), boot)
@@ -228,7 +232,7 @@ def detect_all(root: str = "/", run=allowlist.run) -> dict:
         d = {"name": name, **found[0]}
         if d.get("is_boot_medium"):
             continue
-        if d.get("removable"):
+        if d.get("removable") or s.read("/sys/block", name, "device", "type") == "SD":  # the kernel never marks SD cards removable
             hidden.append({"name": name, "model": d.get("model"), "size_bytes": d.get("capacity_bytes")})
             continue
         d["kind"] = _kind(d)

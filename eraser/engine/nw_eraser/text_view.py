@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import json
+import re
 import textwrap
 import time
 import urllib.request
+
+CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")  # drive firmware strings must not steer the console
+
 
 TAG = {"block": "BLOCK", "warn": "WARN ", "info": "info "}
 
@@ -47,7 +51,7 @@ def render(rep: dict, width: int = 80) -> str:
         lines.append("")
     for h in rep.get("hidden_removable", []):
         lines.append(f"Hidden: {h.get('model') or h.get('name')} {gb(h.get('size_bytes'))} (removable, will not be erased)"[:width])
-    return "\n".join(lines)
+    return CONTROL.sub("", "\n".join(lines))
 
 
 def render_state(state: dict, width: int = 80) -> str:
@@ -55,7 +59,7 @@ def render_state(state: dict, width: int = 80) -> str:
         return render(state["report"], width)
     if state.get("state") == "error":
         return "NexWipe Eraser - preview, no erasing\n\nThe drive scan stopped with an error:\n" + "\n".join(
-            textwrap.wrap(state.get("reason", "unknown"), width))
+            textwrap.wrap(CONTROL.sub("", state.get("reason", "unknown")), width))
     return "NexWipe Eraser - preview, no erasing\n\nScanning drives..."
 
 

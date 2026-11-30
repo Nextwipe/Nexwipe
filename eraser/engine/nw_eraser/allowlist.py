@@ -58,12 +58,19 @@ def run(argv: list, timeout: int = 20) -> tuple:
     if shutil.which(argv[0]) is None:
         return "", "tool not on this stick"
     try:
-        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
-    except subprocess.TimeoutExpired:
-        return "", "timed out"
+        p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     except OSError as e:
         return "", f"could not start: {e.strerror or e.__class__.__name__}"
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        try:
+            p.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass  # stuck in the kernel on a dying drive: leave it behind rather than freeze the scan
+        return "", "timed out"
     if not _ok(argv[0], p.returncode):
-        first = (p.stderr or "").strip().splitlines()
+        first = (err or "").strip().splitlines()
         return "", f"exit {p.returncode}: {first[0][:120] if first else 'no message'}"
-    return p.stdout, None
+    return out, None
