@@ -17,13 +17,13 @@ grub-efi-amd64-signed 1+2.12+9+deb13u2
 ca-certificates 20250419
 # read-only drive tools used by the engine's allow-list (they can also erase; the allow-list permits read forms only)
 smartmontools 7.4-3
-hdparm 9.65+ds-1.1
-nvme-cli 2.13-2
-mmc-utils 0+git20240329.f757f413-1
-sedutil 1.20.0-2
+hdparm
+nvme-cli
+mmc-utils
+sedutil
 # laptop screen: Chromium in kiosk mode under the cage kiosk compositor
 chromium
-cage 0.2.0-2
+cage
 fonts-dejavu-core
 # graphics firmware so the screen works on Intel and AMD laptops
 firmware-misc-nonfree 20250410-2
