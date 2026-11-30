@@ -1,0 +1,3 @@
+
+/dev/sda:
+ max sectors   = 0/1, HPA is enabled

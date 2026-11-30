@@ -70,6 +70,26 @@ class ParseTest(unittest.TestCase):
                          {"health_passed": True, "temperature_c": 38, "available_spare_pct": 100, "percent_used": 7})
 
 
+class RealReadingsTest(unittest.TestCase):
+    """Outputs recorded on a real Dell Inspiron 3585 (fixtures/real/dell-inspiron-3585/README.md)."""
+    R = "real/dell-inspiron-3585/"
+
+    def test_usb_bridge_nonsense_is_not_a_hidden_area(self):
+        # hdparm exits 0 but prints "0/1, HPA is enabled" through a USB bridge: must not raise a hidden-area warning
+        self.assertIsNone(ata.parse_hdparm_n(fx(self.R + "sda-hdparm-N.txt")))
+        self.assertIsNone(ata.parse_dco(fx(self.R + "sda-hdparm-dco.txt")))
+
+    def test_usb_bridge_extras_are_unknown(self):
+        out = ata.sata_extras(Sys("/nonexistent-test-root"), "sda", runner({"hdparm -N /dev/sda": fx(self.R + "sda-hdparm-N.txt"),
+                                                                     "hdparm --dco-identify /dev/sda": fx(self.R + "sda-hdparm-dco.txt")}))
+        self.assertEqual(out["hpa"], {"value": None, "unknown": "unrecognised hdparm output"})
+        self.assertEqual(out["dco"], {"value": None, "unknown": "unrecognised hdparm output"})
+
+    def test_real_nvme_health(self):
+        self.assertEqual(ata.parse_smart(json.loads(fx(self.R + "nvme0n1-smart-a.json"))),
+                         {"health_passed": True, "temperature_c": 33, "available_spare_pct": 92, "percent_used": 1})
+
+
 class ExtrasTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

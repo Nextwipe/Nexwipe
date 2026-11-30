@@ -21,18 +21,25 @@ def unknown(reason: str) -> dict:
 
 
 # ------------------------------------------------------------------ parsers
+# No real drive is smaller than 1 MiB. Seen on a real laptop: through a USB bridge hdparm exits 0 yet prints
+# "0/1" sectors; such sizes are unreadable, never a hidden area.
+MIN_SECTORS = 2048
+
+
 def parse_hdparm_n(text: str) -> Optional[dict]:
     """' max sectors   = <current>/<native>, ...' — current below native means a hidden area (HPA)."""
     m = re.search(r"max sectors\s*=\s*(\d+)/(\d+)", text or "")
     if not m:
         return None
     current, native = int(m.group(1)), int(m.group(2))
+    if current < MIN_SECTORS or native < MIN_SECTORS:
+        return None
     return {"current": current, "native": native, "hpa": current < native}
 
 
 def parse_dco(text: str) -> Optional[dict]:
     m = re.search(r"Real max sectors:\s*(\d+)", text or "")
-    return {"real_max": int(m.group(1))} if m else None
+    return {"real_max": int(m.group(1))} if m and int(m.group(1)) >= MIN_SECTORS else None
 
 
 def ata_passwords(words: list) -> Optional[dict]:

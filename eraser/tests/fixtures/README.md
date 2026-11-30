@@ -6,6 +6,7 @@ and note the drive model here.
 
 | File | Tool | Recorded |
 |---|---|---|
+| real/dell-inspiron-3585/* | real Dell Inspiron 3585 readings — see its README | **yes** |
 | hdparm-N-nohpa.txt, hdparm-N-hpa.txt, hdparm-N-ama.txt, hdparm-N-dcolimited.txt (DCO has lowered the native size) | `hdparm -N` (older "HPA is" and newer "accessible max address" wording) | no (from docs) |
 | hdparm-dco.txt (real max 976773168) | `hdparm --dco-identify` | no (from docs) |
 | smart-a-sata-ok.json, smart-a-sata-worn.json, smart-a-nvme.json | `smartctl -a -j` (smartmontools 7.4) | no (from docs) |
