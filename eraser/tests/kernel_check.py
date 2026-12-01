@@ -20,9 +20,8 @@ def sh(*argv, input=None):
 
 
 def last_pattern(standard, seed):
-    rng = random.Random(seed)
-    rng.getrandbits(64)  # run() draws the verification seed first
-    return [p for k, p in plan(standard, rng) if k == "write"][-1]
+    run_seed = random.Random(seed).getrandbits(64)  # run() plans from Random(run_seed)
+    return [p for k, p in plan(standard, random.Random(run_seed)) if k == "write"][-1]
 
 
 def read_all(dev):

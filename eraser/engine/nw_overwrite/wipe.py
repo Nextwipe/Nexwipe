@@ -3,6 +3,7 @@
 Plan: overwrite-engine.md ("How one pass runs", "Bad sectors and errors"), 10-verification (10.1, 10.2, 10.4),
 11-errors-and-result (§11.1, rules R1 R3 R5 R6 R7). Not on the stick yet: erasing is switched on in a later part.
 """
+import json
 import math
 import mmap
 import os
@@ -10,7 +11,7 @@ import random
 import stat
 import time
 
-from .standards import BLOCK, STANDARDS, plan
+from .standards import BLOCK, RESUMABLE, STANDARDS, plan
 
 TRIES = 3  # attempts on the smallest block before it counts as one error (Blancco §11.1)
 
@@ -135,21 +136,62 @@ def verify(disk: Disk, pattern, pct: float, rng, errs: _Errors) -> int:
     return len(blocks)
 
 
+def _save(state_path, state):
+    """Write the progress file atomically, so a power cut leaves either the old or the new one."""
+    tmp = state_path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(state, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, state_path)
+
+
+def _load(state_path, standard, size):
+    """Progress of an interrupted run of the same standard on a disk of the same size, else None (start afresh)."""
+    try:
+        with open(state_path) as f:
+            s = json.load(f)
+        return s if s["standard"] == standard and s["size_bytes"] == size else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, allow_block_device: bool = False,
-        rng=None, progress=None) -> dict:
-    """Erase path with a standard. Result is only "Erased" or "Not erased" (R1); any error → Not erased (R5)."""
+        rng=None, progress=None, state_path: str = None) -> dict:
+    """Erase path with a standard. Result is only "Erased" or "Not erased" (R1); any error → Not erased (R5).
+
+    state_path (one file per drive, e.g. resume/<serial>.json on the stick): progress saved before each step, so a run
+    cut off by a power loss restarts the interrupted step (plan 9.8). Errors of earlier attempts are carried over, so a
+    resumed run can never hide them (R7). Only magnetic standards resume."""
     if standard not in STANDARDS:
         raise ValueError(f"unknown standard {standard}")
     if not 0 < verify_pct <= 100:
         raise ValueError("verification must be above 0% and at most 100%")
-    rng = rng or random.SystemRandom()
-    verify_seed = rng.getrandbits(64)
-    vrng = random.Random(verify_seed)
-    steps, errs, log = plan(standard, rng), _Errors(error_limit), []
-    reason, last, done = None, None, False
     disk = Disk(path, allow_block_device)
+    if standard not in RESUMABLE:
+        state_path = None
+    errs, log, notes = _Errors(error_limit), [], []
+    state = state_path and _load(state_path, standard, disk.size)
+    if state:
+        seed, first, attempt = state["seed"], state["step"], state["attempt"] + 1
+        errs.write, errs.read = state["write_errors"], state["read_errors"]
+        notes.append(f"Resumed at step {first + 1} after an interruption (attempt {attempt})")
+    else:
+        seed, first, attempt = (rng or random.SystemRandom()).getrandbits(64), 0, 1
+    steps, vrng = plan(standard, random.Random(seed)), random.Random(seed + 1)
+    writes = [p for k, p in steps[:first] if k == "write"]
+    reason, last, done = None, writes[-1] if writes else None, False
     try:
         for i, (kind, pattern) in enumerate(steps):
+            if i < first:
+                continue
+            if state_path:
+                try:
+                    _save(state_path, {"standard": standard, "size_bytes": disk.size, "seed": seed, "step": i,
+                                       "attempt": attempt, "write_errors": errs.write, "read_errors": errs.read})
+                except OSError as e:
+                    notes.append(f"Resume after interruption is off: progress could not be saved ({e.strerror})")
+                    state_path = None
             t = time.time()
             if kind == "write":
                 write_pass(disk, pattern, errs, progress and (lambda d, s, i=i: progress(i, d, s)))
@@ -164,9 +206,14 @@ def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, a
         reason = str(e)
     finally:
         disk.close()
+    if state_path:  # the job ended (Erased or Not erased); a crash never gets here, so its progress file stays
+        try:
+            os.remove(state_path)
+        except OSError:
+            pass
     if done and (errs.write or errs.read):
         reason = f"{len(errs.write)} write error(s), {len(errs.read)} read error(s)"
     return {"result": "Erased" if done and not reason else "Not erased", "reason": reason,
             "standard": STANDARDS[standard][0], "size_bytes": disk.size, "sector_bytes": disk.sector,
-            "verify_pct": verify_pct, "verify_seed": verify_seed, "steps": log,
-            "write_error_offsets": errs.write, "read_error_offsets": errs.read}
+            "verify_pct": verify_pct, "seed": seed, "attempt": attempt, "resumed_from_step": first if state else None,
+            "notes": notes, "steps": log, "write_error_offsets": errs.write, "read_error_offsets": errs.read}

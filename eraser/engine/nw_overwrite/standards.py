@@ -31,6 +31,8 @@ STANDARDS = {
     "bsi_gsk": ("BSI-GSK", "AP"),
 }
 
+RESUMABLE = set(STANDARDS) - {"bsi_gsk"}  # plan 9.8: only the magnetic (9.3) standards resume; BSI-GSK is in 9.4
+
 
 class Fixed:
     """A 1-, 3- or 4-byte pattern repeated; phase follows the absolute disk offset so blocks join seamlessly."""

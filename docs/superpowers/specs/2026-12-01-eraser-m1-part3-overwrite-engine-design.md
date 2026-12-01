@@ -42,7 +42,7 @@ Extended Firmware (need firmware commands or hidden-area removal → part 4).
   uses it, on a loop device it created itself.
 
 ## Not in part 3 (planned later)
-Resume after power cut (magnetic standards; needs the stick's state partition), temperature pause, many drives at once,
+Temperature pause, many drives at once,
 pause/cancel buttons, screen and report wiring, SQL re-check of the result (M2, migration), remapped-sector threshold.
 
 ## Sub-steps
@@ -55,3 +55,4 @@ pause/cancel buttons, screen and report wiring, SQL re-check of the result (M2, 
 | 3.5 | `wipe.run` + result rules | every standard runs on a temp file; an independent checker (not the engine) confirms the last pattern |
 | 3.6 | CI on real Linux kernel | GitHub Actions: loop device + `dm-error` bad sectors; runs 3.5 against them as root |
 | 3.7 | Review + docs (`build-order.md`, plan memory) | — |
+| 3.8 | Resume after a power cut (`run(state_path=…)`): progress file saved atomically before each step; the interrupted step restarts; earlier errors carried over; other standard/size starts afresh; BSI-GSK never resumes; if progress can't be saved, resume is off with a note | unit tests simulate a power cut mid-run |

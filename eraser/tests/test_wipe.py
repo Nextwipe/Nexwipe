@@ -16,20 +16,21 @@ SIZE = 3 * BLOCK + 512  # a partial last block on purpose
 def last_pattern_everywhere(path, steps_log, rng_seed, standard):
     """Independent checker: re-plan with the same seed and compare every byte against the last overwrite pattern."""
     from nw_overwrite.standards import plan
-    rng = random.Random(rng_seed)
-    rng.getrandbits(64)  # run() draws the verification seed first
-    last = [p for k, p in plan(standard, rng) if k == "write"][-1]
+    seed = random.Random(rng_seed).getrandbits(64)  # run() plans from Random(seed)
+    last = [p for k, p in plan(standard, random.Random(seed)) if k == "write"][-1]
     with open(path, "rb") as f:
         return f.read() == last.data(0, os.path.getsize(path))
 
 
-class VirtualDisk(unittest.TestCase):
+class DiskFile(unittest.TestCase):
     def setUp(self):
         fd, self.path = tempfile.mkstemp()
         os.write(fd, b"SECRET DATA " * (SIZE // 12) + b"x" * (SIZE % 12))
         os.close(fd)
         self.addCleanup(os.unlink, self.path)
 
+
+class VirtualDisk(DiskFile):
     def test_every_standard_erases_every_byte(self):
         for key in STANDARDS:
             with self.subTest(key):
@@ -89,6 +90,68 @@ class VirtualDisk(unittest.TestCase):
                 wipe.run(self.path, "hmg_is5_lower", verify_pct=pct)
         with self.assertRaises(ValueError):
             wipe.run(self.path, "nist_purge")
+
+
+class Resume(DiskFile):
+    def interrupted(self, standard, at_step, rng_seed=5, fail_sector=None):
+        """Run until the overwrite pass at_step starts, then 'lose power' (an exception run() does not catch)."""
+        state = self.path + ".resume.json"
+        self.addCleanup(lambda: os.path.exists(state) and os.unlink(state))
+        real_pass, real_write, n = wipe.write_pass, wipe.Disk.pwrite, [0]
+
+        def cut(*a, **k):
+            if n[0] == at_step:
+                raise KeyboardInterrupt("power lost")
+            n[0] += 1
+            return real_pass(*a, **k)
+
+        def flaky(disk, data, offset):
+            if fail_sector is not None and offset <= fail_sector < offset + len(data):
+                raise OSError(5, "I/O error")
+            return real_write(disk, data, offset)
+
+        with mock.patch.object(wipe, "write_pass", cut), mock.patch.object(wipe.Disk, "pwrite", flaky):
+            with self.assertRaises(KeyboardInterrupt):
+                wipe.run(self.path, standard, rng=random.Random(rng_seed), state_path=state)
+        return state
+
+    def test_power_cut_restarts_the_interrupted_step_and_finishes(self):
+        state = self.interrupted("dod_5220_22_m", at_step=2)
+        passes = []
+        real = wipe.write_pass
+        with mock.patch.object(wipe, "write_pass", lambda d, p, *a, **k: passes.append(p.label) or real(d, p, *a, **k)):
+            r = wipe.run(self.path, "dod_5220_22_m", verify_pct=100, rng=random.Random(99), state_path=state)
+        self.assertEqual(r["result"], "Erased", r["reason"])
+        self.assertEqual((r["resumed_from_step"], r["attempt"]), (2, 2))
+        self.assertEqual(len(passes), 1)  # only the random-byte pass is redone
+        self.assertTrue(last_pattern_everywhere(self.path, r["steps"], 5, "dod_5220_22_m"))  # same seed as attempt 1
+        self.assertFalse(os.path.exists(state))  # job ended, progress file removed
+
+    def test_errors_before_the_power_cut_are_never_forgotten(self):
+        state = self.interrupted("dod_5220_22_m", at_step=1, fail_sector=BLOCK)
+        r = wipe.run(self.path, "dod_5220_22_m", state_path=state)
+        self.assertEqual(r["result"], "Not erased")
+        self.assertEqual(r["write_error_offsets"], [BLOCK])
+
+    def test_other_standard_or_other_size_starts_afresh(self):
+        state = self.interrupted("dod_5220_22_m", at_step=2)
+        r = wipe.run(self.path, "hmg_is5_lower", state_path=state)
+        self.assertIsNone(r["resumed_from_step"])
+        self.interrupted("dod_5220_22_m", at_step=2)
+        with open(self.path, "ab") as f:
+            f.write(b"\0" * 512)
+        self.assertIsNone(wipe.run(self.path, "dod_5220_22_m", state_path=state)["resumed_from_step"])
+
+    def test_bsi_gsk_never_resumes(self):
+        state = self.path + ".resume.json"
+        r = wipe.run(self.path, "bsi_gsk", state_path=state)
+        self.assertEqual(r["result"], "Erased")
+        self.assertFalse(os.path.exists(state))
+
+    def test_unsavable_progress_turns_resume_off_but_still_erases(self):
+        r = wipe.run(self.path, "hmg_is5_lower", state_path="/nonexistent-dir/x.json")
+        self.assertEqual(r["result"], "Erased")
+        self.assertIn("Resume after interruption is off", r["notes"][0])
 
 
 class Sampling(unittest.TestCase):
