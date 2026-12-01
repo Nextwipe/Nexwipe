@@ -42,8 +42,7 @@ Extended Firmware (need firmware commands or hidden-area removal → part 4).
   uses it, on a loop device it created itself.
 
 ## Not in part 3 (planned later)
-many drives at once,
-pause/cancel buttons, screen and report wiring, SQL re-check of the result (M2, migration), remapped-sector threshold.
+Pause/cancel buttons, screen and report wiring, SQL re-check of the result (M2, migration), remapped-sector threshold.
 
 ## Sub-steps
 | # | What | Check |
@@ -57,3 +56,4 @@ pause/cancel buttons, screen and report wiring, SQL re-check of the result (M2, 
 | 3.7 | Review + docs (`build-order.md`, plan memory) | — |
 | 3.8 | Resume after a power cut (`run(state_path=…)`): progress file saved atomically before each step; the interrupted step restarts; earlier errors carried over; other standard/size starts afresh; BSI-GSK never resumes; if progress can't be saved, resume is off with a note | unit tests simulate a power cut mid-run |
 | 3.9 | Heat pause (`run(heat=Heat(temperature))`): temperature read about once a minute while writing; pause at 65 °C, continue at 55 °C (lab knobs); stuck hot 30 min → Not erased; unreadable temperature → keep wiping, noted in the result | fake clock tests |
+| 3.10 | Several drives at once (`run_many(jobs, max_parallel=4)`): one worker per drive, own result each, an error on one never changes another, the same disk listed twice is refused | three test disks at once (one with bad sectors); CI: clean + bad real disk at once |

@@ -3,6 +3,7 @@
 Plan: overwrite-engine.md ("How one pass runs", "Bad sectors and errors"), 10-verification (10.1, 10.2, 10.4),
 11-errors-and-result (§11.1, rules R1 R3 R5 R6 R7). Not on the stick yet: erasing is switched on in a later part.
 """
+import concurrent.futures
 import json
 import math
 import mmap
@@ -26,6 +27,7 @@ class Disk:
     def __init__(self, path: str, allow_block_device: bool = False):
         mode = os.stat(path).st_mode
         is_blk = stat.S_ISBLK(mode)
+        self.path = path
         if not (stat.S_ISREG(mode) or (is_blk and allow_block_device)):
             raise ValueError(f"refusing {path}: not a regular file" + ("" if is_blk else " or block device"))
         flags = os.O_RDWR | (getattr(os, "O_DIRECT", 0) if is_blk else 0)
@@ -260,3 +262,28 @@ def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, a
             "standard": STANDARDS[standard][0], "size_bytes": disk.size, "sector_bytes": disk.sector,
             "verify_pct": verify_pct, "seed": seed, "attempt": attempt, "resumed_from_step": first if state else None,
             "notes": notes, "steps": log, "write_error_offsets": errs.write, "read_error_offsets": errs.read}
+
+
+def run_many(jobs: list, max_parallel: int = 4) -> list:
+    """Wipe several disks at once, one worker each (plan: "Many drives at once"). jobs = run() keyword arguments.
+
+    Each disk gets its own result; an error on one never changes another's. A disk listed twice is refused.
+    A crash of the whole engine leaves no result at all, which is never Erased (R7); progress files allow resume."""
+    # ponytail: threads, so random-data generation shares one CPU core across drives; move to one process per drive
+    # if the lab speed test shows aperiodic passes held back with several fast drives.
+    seen = {}
+    for j in jobs:
+        st = os.stat(j["path"])
+        key = st.st_rdev if stat.S_ISBLK(st.st_mode) else (st.st_dev, st.st_ino)
+        if key in seen:
+            raise ValueError(f"refusing: {j['path']} and {seen[key]} are the same disk")
+        seen[key] = j["path"]
+
+    def one(job):
+        try:
+            return {"path": job["path"], **run(**job)}
+        except Exception as e:  # noqa: BLE001 - this drive fails, the others carry on
+            return {"path": job["path"], "result": "Not erased", "reason": f"Engine error: {e}"}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_parallel) as pool:
+        return list(pool.map(one, jobs))

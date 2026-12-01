@@ -3,6 +3,7 @@ import os
 import random
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -202,6 +203,50 @@ class HeatPause(DiskFile):
         r = wipe.run(self.path, "hmg_is5_lower", heat=wipe.Heat(broken))
         self.assertEqual(r["result"], "Erased")
         self.assertIn("Drive temperature could not always be read; the wipe was not paused for heat then", r["notes"])
+
+
+class ManyDrives(unittest.TestCase):
+    def setUp(self):
+        self.paths = []
+        for _ in range(3):
+            fd, p = tempfile.mkstemp()
+            os.write(fd, b"SECRET DATA ".ljust(512, b".") * (2 * BLOCK // 512))
+            os.close(fd)
+            self.addCleanup(os.unlink, p)
+            self.paths.append(p)
+
+    def test_one_bad_drive_does_not_affect_the_others(self):
+        real, started = wipe.Disk.pwrite, threading.Barrier(3, timeout=10)
+        first = set()
+
+        def flaky(disk, data, offset):
+            if disk.path not in first:  # all three must reach their first write together, or the barrier breaks
+                first.add(disk.path)
+                started.wait()
+            if disk.path == self.paths[1] and offset <= 4096 < offset + len(data):
+                raise OSError(5, "I/O error")
+            return real(disk, data, offset)
+
+        with mock.patch.object(wipe.Disk, "pwrite", flaky):
+            rs = wipe.run_many([{"path": p, "standard": "dod_5220_22_m", "verify_pct": 100} for p in self.paths])
+        self.assertEqual([r["result"] for r in rs], ["Erased", "Not erased", "Erased"])
+        self.assertEqual(rs[1]["write_error_offsets"], [4096] * 3)  # one per overwrite pass
+        self.assertEqual([r["path"] for r in rs], self.paths)
+
+    def test_engine_error_on_one_drive_is_that_drive_only(self):
+        rs = wipe.run_many([{"path": self.paths[0], "standard": "hmg_is5_lower"},
+                            {"path": self.paths[1], "standard": "no_such_standard"}])
+        self.assertEqual(rs[0]["result"], "Erased")
+        self.assertEqual(rs[1], {"path": self.paths[1], "result": "Not erased",
+                                 "reason": "Engine error: unknown standard no_such_standard"})
+
+    def test_same_disk_twice_is_refused(self):
+        link = self.paths[0] + ".link"
+        os.symlink(self.paths[0], link)
+        self.addCleanup(os.unlink, link)
+        with self.assertRaises(ValueError):
+            wipe.run_many([{"path": self.paths[0], "standard": "hmg_is5_lower"},
+                           {"path": link, "standard": "hmg_is5_lower"}])
 
 
 class Sampling(unittest.TestCase):

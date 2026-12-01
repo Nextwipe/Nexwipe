@@ -72,6 +72,18 @@ def main():
             data = read_all(loop)  # every reachable sector still overwritten
             results.append(check("reachable sectors erased around bad ones",
                                  data.count(b"\x00") == 64 * MB - 512 * len(bad)))
+            clean_file = os.path.join(tmp, "clean.img")
+            with open(clean_file, "wb") as f:
+                f.write(b"SECRET DATA ".ljust(512, b".") * (64 * MB // 512))
+            clean = sh("losetup", "--find", "--show", clean_file)
+            try:
+                rs = wipe.run_many([{"path": clean, "standard": "dod_5220_22_m", "allow_block_device": True},
+                                    {"path": dev, "standard": "dod_5220_22_m", "allow_block_device": True}])
+                results.append(check(f"two disks at once: {[x['result'] for x in rs]}",
+                                     [x["result"] for x in rs] == ["Erased", "Not erased"]
+                                     and b"SECRET" not in read_all(clean)))
+            finally:
+                sh("losetup", "-d", clean)
             r = wipe.run(dev, "hmg_is5_lower", allow_block_device=True, error_limit=2)
             results.append(check(f"error limit 2: {r['reason']}", r["result"] == "Not erased"
                                  and r["reason"] == "Stopped: write-error limit (2) reached"))
