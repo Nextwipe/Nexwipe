@@ -28,9 +28,9 @@ class Disk:
         if not (stat.S_ISREG(mode) or (is_blk and allow_block_device)):
             raise ValueError(f"refusing {path}: not a regular file" + ("" if is_blk else " or block device"))
         flags = os.O_RDWR | (getattr(os, "O_DIRECT", 0) if is_blk else 0)
+        self.sector = _logical_sector(path) if is_blk else 512
         self.fd = os.open(path, flags)
         self.size = os.lseek(self.fd, 0, os.SEEK_END)
-        self.sector = _logical_sector(path) if is_blk else 512
         if self.size == 0 or self.size % self.sector:
             os.close(self.fd)
             raise ValueError(f"refusing {path}: size {self.size} is not a whole number of {self.sector}-byte sectors")
@@ -56,6 +56,8 @@ class Disk:
 
 def _logical_sector(path: str) -> int:
     name = os.path.basename(os.path.realpath(path))
+    if os.path.exists(f"/sys/class/block/{name}/partition"):
+        raise ValueError(f"refusing {path}: a partition; only whole disks are erased")
     with open(f"/sys/class/block/{name}/queue/logical_block_size") as f:
         return int(f.read())
 

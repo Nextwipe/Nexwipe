@@ -61,6 +61,7 @@ def main():
         bad = (20000, 90001)  # 512-byte sectors made to fail by the kernel
         table = (f"0 {bad[0]} linear {loop} 0\n{bad[0]} 1 error\n{bad[0] + 1} {bad[1] - bad[0] - 1} linear {loop} {bad[0] + 1}\n"
                  f"{bad[1]} 1 error\n{bad[1] + 1} {total - bad[1] - 1} linear {loop} {bad[1] + 1}\n")
+        sh("udevadm", "settle")
         sh("dmsetup", "create", "nwbad", input=table)
         try:
             dev = "/dev/mapper/nwbad"
@@ -69,15 +70,15 @@ def main():
             results.append(check(f"2 bad sectors: {r['result']}, write {r['write_error_offsets']}, read {r['read_error_offsets']}",
                                  r["result"] == "Not erased" and r["write_error_offsets"] == want
                                  and r["read_error_offsets"] == want))
-            with open(loop, "rb") as f:  # every reachable sector still overwritten
-                data = f.read()
+            data = read_all(loop)  # every reachable sector still overwritten
             results.append(check("reachable sectors erased around bad ones",
                                  data.count(b"\x00") == 64 * MB - 512 * len(bad)))
             r = wipe.run(dev, "hmg_is5_lower", allow_block_device=True, error_limit=2)
             results.append(check(f"error limit 2: {r['reason']}", r["result"] == "Not erased"
                                  and r["reason"] == "Stopped: write-error limit (2) reached"))
         finally:
-            sh("dmsetup", "remove", "nwbad")
+            sh("udevadm", "settle")
+            sh("dmsetup", "remove", "--retry", "nwbad")
             sh("losetup", "-d", loop)
     sys.exit(0 if all(results) else 1)
 
