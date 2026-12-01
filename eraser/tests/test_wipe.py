@@ -154,6 +154,56 @@ class Resume(DiskFile):
         self.assertIn("Resume after interruption is off", r["notes"][0])
 
 
+class FakeClock:
+    def __init__(self):
+        self.now, self.slept = 0.0, []
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, s):
+        self.slept.append(s)
+        self.now += s
+
+
+class HeatPause(DiskFile):
+    def heat(self, temps, **kw):
+        c, seq = FakeClock(), iter(temps)
+        h = wipe.Heat(lambda: next(seq, 40), clock=c.clock, sleep=c.sleep, **kw)
+        return h, c
+
+    def test_pauses_when_hot_and_continues_when_cooled(self):
+        h, c = self.heat([70, 62, 58, 54])
+        r = wipe.run(self.path, "hmg_is5_lower", heat=h)
+        self.assertEqual(r["result"], "Erased")
+        self.assertEqual(c.slept, [60, 60, 60])  # 62 and 58 still too warm, 54 is cool enough
+        self.assertIn("Paused 3.0 min to let the drive cool down", r["notes"])
+
+    def test_checks_only_once_a_minute(self):
+        reads = []
+        c = FakeClock()
+        h = wipe.Heat(lambda: reads.append(c.now) or 40, clock=c.clock, sleep=c.sleep)
+        for _ in range(5):
+            h.check()
+        c.now = 61
+        h.check()
+        self.assertEqual(reads, [0, 61])
+
+    def test_stuck_hot_stops_as_not_erased(self):
+        h, _ = self.heat([90] * 100)
+        r = wipe.run(self.path, "hmg_is5_lower", heat=h)
+        self.assertEqual(r["result"], "Not erased")
+        self.assertEqual(r["reason"], "Stopped: drive stayed above 55 °C for 30 minutes")
+
+    def test_unreadable_temperature_does_not_stop_the_wipe(self):
+        def broken():
+            raise OSError("smartctl failed")
+
+        r = wipe.run(self.path, "hmg_is5_lower", heat=wipe.Heat(broken))
+        self.assertEqual(r["result"], "Erased")
+        self.assertIn("Drive temperature could not always be read; the wipe was not paused for heat then", r["notes"])
+
+
 class Sampling(unittest.TestCase):
     def test_spread_over_every_section(self):
         picks = wipe.sample_blocks(1000, 10, random.Random(3))

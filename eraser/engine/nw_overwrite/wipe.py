@@ -93,8 +93,47 @@ def _attempt(op, disk, offset, length, errs, kind):
     return None
 
 
-def write_pass(disk: Disk, pattern, errs: _Errors, progress=None):
+class Heat:
+    """Pause writing while the drive is too hot, continue once it cools (plan: "Temperature watch", our choice).
+
+    temperature() returns °C or None; on the stick it is the smartctl reading the detection code already makes.
+    Limits are lab-tuning knobs: 65 °C is below most NVMe drives' own warning level."""
+
+    def __init__(self, temperature=None, pause_at=65, resume_at=55, check_every=60, give_up_after=30 * 60,
+                 clock=time.monotonic, sleep=time.sleep):
+        self.temperature, self.pause_at, self.resume_at = temperature, pause_at, resume_at
+        self.check_every, self.give_up_after, self.clock, self.sleep = check_every, give_up_after, clock, sleep
+        self.next_check, self.paused_seconds, self.unknown = 0, 0, False
+
+    def _read(self):
+        try:
+            c = self.temperature()
+        except Exception:  # a broken sensor read must never stop a wipe; it is reported instead
+            c = None
+        self.unknown |= c is None
+        return c
+
+    def check(self):
+        if not self.temperature or self.clock() < self.next_check:
+            return
+        self.next_check = self.clock() + self.check_every
+        c = self._read()
+        if c is None or c < self.pause_at:
+            return
+        start = self.clock()
+        while c is None or c > self.resume_at:
+            if self.clock() - start >= self.give_up_after:
+                self.paused_seconds += self.clock() - start
+                raise Stop(f"Stopped: drive stayed above {self.resume_at} °C for {self.give_up_after // 60} minutes")
+            self.sleep(self.check_every)
+            c = self._read()
+        self.paused_seconds += self.clock() - start
+
+
+def write_pass(disk: Disk, pattern, errs: _Errors, progress=None, heat: Heat = None):
     for off in range(0, disk.size, BLOCK):
+        if heat:
+            heat.check()
         n = min(BLOCK, disk.size - off)
         _attempt(lambda o, k: disk.pwrite(pattern.data(o, k), o), disk, off, n, errs, "write")
         if progress:
@@ -157,7 +196,7 @@ def _load(state_path, standard, size):
 
 
 def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, allow_block_device: bool = False,
-        rng=None, progress=None, state_path: str = None) -> dict:
+        rng=None, progress=None, state_path: str = None, heat: Heat = None) -> dict:
     """Erase path with a standard. Result is only "Erased" or "Not erased" (R1); any error → Not erased (R5).
 
     state_path (one file per drive, e.g. resume/<serial>.json on the stick): progress saved before each step, so a run
@@ -194,7 +233,7 @@ def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, a
                     state_path = None
             t = time.time()
             if kind == "write":
-                write_pass(disk, pattern, errs, progress and (lambda d, s, i=i: progress(i, d, s)))
+                write_pass(disk, pattern, errs, progress and (lambda d, s, i=i: progress(i, d, s)), heat)
                 last = pattern
                 log.append({"step": "overwrite", "pattern": pattern.label, "seconds": round(time.time() - t, 1)})
             else:
@@ -211,6 +250,10 @@ def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, a
             os.remove(state_path)
         except OSError:
             pass
+    if heat and heat.paused_seconds:
+        notes.append(f"Paused {round(heat.paused_seconds / 60, 1)} min to let the drive cool down")
+    if heat and heat.unknown:
+        notes.append("Drive temperature could not always be read; the wipe was not paused for heat then")
     if done and (errs.write or errs.read):
         reason = f"{len(errs.write)} write error(s), {len(errs.read)} read error(s)"
     return {"result": "Erased" if done and not reason else "Not erased", "reason": reason,
