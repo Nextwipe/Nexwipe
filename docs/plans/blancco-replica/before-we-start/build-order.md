@@ -10,14 +10,19 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 - Test lab collected and labelled ([test-lab.md](test-lab.md)).
 - Safety rules agreed and the AGENTS.md change approved ([safety-rules.md](safety-rules.md), plan step 18).
 
-## Where we are (2026-11-30)
+## Where we are (2026-12-01)
 - All owner decisions made ([owner-decisions.md](owner-decisions.md)); AGENTS.md eraser rule applied.
-- **Milestone 1, part 1 done** (branch `eraser-m1-boot-detect`): the eraser stick starts the Dell Inspiron 3585 test laptop
-  into the graphical page and lists its drive with health and warnings; no erasing. Evidence:
-  [`eraser/tests/lab/2026-11-30-dell-inspiron-3585.md`](../../../../eraser/tests/lab/2026-11-30-dell-inspiron-3585.md).
+- **Milestone 1, part 1 done** (on `main`, 9a8b0d5): the eraser stick starts the Dell Inspiron 3585 test laptop into the
+  graphical page and lists its drive with health and warnings; no erasing. The stick now recognises itself after start-up
+  (Dell run 4, 2026-12-01). Evidence: [`eraser/tests/lab/2026-11-30-dell-inspiron-3585.md`](../../../../eraser/tests/lab/2026-11-30-dell-inspiron-3585.md).
   Owner decision 2026-11-30: start-up tests run on the Dell, not on virtual laptops on the owner's Mac.
-- **Next: part 2 (unlocking).** First item: the stick does not yet recognise itself after start-up (it safely excludes
-  every USB device instead); must be fixed before any erasing.
+- **Part 2 (unlocking) paused** (2026-12-01): freeze lock and HPA/DCO exist only on SATA drives and no SATA laptop is
+  available. Resumes when one turns up; the Dell (NVMe) cannot test it.
+- **Part 3 started** (branch `eraser-m1-boot-detect`): overwrite engine `eraser/engine/nw_overwrite/` — 17 overwrite-only
+  standards, bad-sector halving with 3 tries, error limit, NIST-sampling verification, Erased/Not erased rules. Tested on
+  virtual disks and in CI on real Linux disks with kernel-made bad sectors. **Not on the stick** (erasing still off).
+  Design: [`2026-12-01-eraser-m1-part3-overwrite-engine-design.md`](../../../superpowers/specs/2026-12-01-eraser-m1-part3-overwrite-engine-design.md).
+  Still to do in part 3: resume after power cut, temperature pause, several drives at once, pause/cancel, screen and report.
 - Lab checks still open: sedutil Pyrite/Ruby/Block SID codes, NVMe boot partitions, NVMe write protection, Chromium
   graphics on other laptops (Intel, other makers), SATA drives.
 
@@ -25,8 +30,8 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 | Part | What | Needs real laptop? |
 |---|---|---|
 | 1 | Eraser stick boots, graphical screen lists all drives + warnings (no erasing) — **done 2026-11-30** | Tested on the Dell Inspiron 3585 |
-| 2 | Unlocking: freeze-lock sleep/wake, HPA/DCO removal | Yes (freeze lock only happens on real laptops) |
-| 3 | Overwrite engine + NIST Clear + verification + result rules, on virtual disks first | Virtual first, then a DISPOSABLE drive |
+| 2 | Unlocking: freeze-lock sleep/wake, HPA/DCO removal — **paused, needs a SATA laptop** | Yes (freeze lock only happens on real laptops) |
+| 3 | Overwrite engine + NIST Clear + verification + result rules, on virtual disks first — **engine core done 2026-12-01** | Virtual first, then a DISPOSABLE drive |
 | 4 | Firmware commands (ATA Secure Erase/Sanitize, NVMe Format/Sanitize) + NIST Purge + NexWipe SSD method | Yes, DISPOSABLE drives |
 | 5 | Report saved to the stick + independent marker test | Yes |
 
