@@ -24,6 +24,10 @@ jobs:
         working-directory: eraser
         run: python3 -m unittest discover -s tests
 
+      - name: Overwrite engine on real Linux disks (loop devices + kernel bad sectors; not part of the stick)
+        working-directory: eraser
+        run: sudo python3 tests/kernel_check.py
+
       - name: Install build tools
         run: |
           sudo apt-get update
