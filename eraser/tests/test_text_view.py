@@ -24,7 +24,7 @@ REPORT = {
 
 class TextViewTest(unittest.TestCase):
     def test_text_view(self):
-        t = text_view.render(REPORT)
+        t = text_view.render(REPORT, lab=False)
         for s in ("NexWipe Eraser", "no erasing", "SSD 128GB", "128 GB", "TESTSN00001", "ST1000LM035-1RK172", "1000 GB",
                   "Switch it to AHCI", "Hidden area (HPA)", "boot partitions", "Health: passed", "Health: unknown (timed out)",
                   "Hidden: Cruzer Blade"):
@@ -35,21 +35,29 @@ class TextViewTest(unittest.TestCase):
     def test_drive_strings_cannot_drive_the_terminal(self):
         rep = {"version": "x", "machine": {}, "machine_warnings": [], "hidden_removable": [],
                "drives": [{"id": "d1", "kind": "SATA SSD", "model": "EVIL\x1b[2J\x07", "serial": "S\x1b]0;x\x07", "warnings": []}]}
-        out = text_view.render(rep)
+        out = text_view.render(rep, lab=False)
         self.assertNotIn("\x1b", out)
         self.assertNotIn("\x07", out)
 
     def test_lines_fit_width(self):
-        self.assertTrue(all(len(line) <= 80 for line in text_view.render(REPORT).splitlines()))
+        self.assertTrue(all(len(line) <= 80 for line in text_view.render(REPORT, lab=False).splitlines()))
 
     def test_text_view_empty(self):
-        t = text_view.render({"version": "x", "machine": {}, "machine_warnings": [], "drives": [], "hidden_removable": []})
+        t = text_view.render({"version": "x", "machine": {}, "machine_warnings": [], "drives": [], "hidden_removable": []}, lab=False)
         self.assertIn("No internal drives found", t)
 
     def test_states(self):
         self.assertIn("Scanning", text_view.render_state({"state": "scanning"}))
         self.assertIn("disk on fire", text_view.render_state({"state": "error", "reason": "RuntimeError: disk on fire"}))
         self.assertIn("SSD 128GB", text_view.render_state({"state": "ready", "report": REPORT}))
+
+
+class LabText(unittest.TestCase):
+    def test_lab_stick_never_claims_it_cannot_erase(self):
+        t = text_view.render(REPORT, lab=True)
+        self.assertIn("LAB BUILD", t)
+        self.assertNotIn("cannot erase", t)
+        self.assertNotIn("no erasing", t)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "engine"))
-from nw_overwrite.standards import BLOCK, STANDARDS, Aperiodic, Fixed, plan  # noqa: E402
+from nw_erase.standards import BLOCK, STANDARDS, Aperiodic, Fixed, plan  # noqa: E402
 
 # Overwrite passes per standard, from the plan table (overwrite-engine.md "Passes" column).
 PASSES = {"hmg_is5_lower": 1, "hmg_is5_higher": 3, "cesg_cpa_higher": 3, "dod_5220_22_m": 3, "dod_5220_22_m_ece": 7,

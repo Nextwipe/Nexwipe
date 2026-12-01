@@ -14,6 +14,7 @@
 # Usage:
 #   sudo ./build.sh                     # production preview image
 #   sudo ND_VARIANT=vm-test ./build.sh  # QEMU test: engine messages also on the serial port
+#   sudo ND_VARIANT=lab ./build.sh      # LAB image: can erase, but only drives listed in lab-serials.txt
 #   sudo ROOTFS_READY=1 ./build.sh      # reuse build/rootfs (skip debootstrap/apt)
 set -euo pipefail
 
@@ -75,6 +76,19 @@ cp -r "$SCREEN_SRC" "$ROOT/opt/nw-eraser/screen"
 find "$ROOT/opt/nw-eraser" -name '__pycache__' -prune -exec rm -rf {} +
 cp -r "$HERE/rootfs/." "$ROOT/"
 mkdir -p "$ROOT/etc/nw-eraser"
+# Lab-only files are removed first, so an image built after a lab image in the same rootfs never keeps them.
+rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt" "$ROOT/etc/systemd/system/nw-engine.service.d"
+if [[ "$VARIANT" == "lab" ]]; then
+  log "LAB image: adding the erase engine; it erases only drives in lab-serials.txt"
+  cp -r "$ENGINE_SRC/nw_erase" "$ROOT/opt/nw-eraser/"
+  find "$ROOT/opt/nw-eraser" -name '__pycache__' -prune -exec rm -rf {} +
+  cp "$HERE/lab-serials.txt" "$ROOT/etc/nw-eraser/lab-serials.txt"
+  # Progress files (resume) and results are kept on the stick's own NW-ERASER section, so it is mounted writable.
+  sed -i 's/^Options=ro,noload,/Options=rw,/' "$ROOT/etc/systemd/system/var-lib-nweraser.mount"
+  mkdir -p "$ROOT/etc/systemd/system/nw-engine.service.d"
+  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\n[Service]\nReadWritePaths=/var/lib/nweraser\n' \
+    > "$ROOT/etc/systemd/system/nw-engine.service.d/lab.conf"
+fi
 echo "NW_ERASER_IMAGE=${VERSION}-${VARIANT} SNAPSHOT=${SNAPSHOT}" > "$ROOT/etc/nw-eraser/image-release"
 echo "nexwipe-eraser" > "$ROOT/etc/hostname"
 in_root useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --groups video,render,input nwscreen 2>/dev/null \
@@ -87,7 +101,7 @@ rm -f "$ROOT/etc/machine-id"; : > "$ROOT/etc/machine-id"
 rm -rf "$ROOT/var/lib/apt/lists/"* "$ROOT/var/cache/apt/"*.bin "$ROOT/tmp/"*
 
 log "Verifying: no erase tools beyond the read-only set, no erase commands in the eraser program"
-"$HERE/verify-image.sh" "$ROOT"
+"$HERE/verify-image.sh" "$ROOT" "$VARIANT"
 
 log "Building squashfs"
 STAGE="$OUT/esp"
@@ -107,7 +121,8 @@ EXTRA=""
 [[ "$VARIANT" == "vm-test" ]] && EXTRA="console=ttyS0,115200 systemd.journald.forward_to_console=1"
 for d in EFI/BOOT EFI/debian boot/grub; do sed "s#@EXTRA@#${EXTRA}#" "$HERE/grub.cfg" > "$STAGE/$d/grub.cfg"; done
 mkdir -p "$STAGE/.disk"; : > "$STAGE/.disk/nexwipe-eraser"   # grub.cfg finds the stick by this file
-echo "NexWipe Eraser preview ${VERSION}-${VARIANT} (detection only, no erasing)" > "$STAGE/.disk/info"
+if [[ "$VARIANT" == "lab" ]]; then INFO="LAB image: erases only drives listed in lab-serials.txt"; else INFO="detection only, no erasing"; fi
+echo "NexWipe Eraser preview ${VERSION}-${VARIANT} (${INFO})" > "$STAGE/.disk/info"
 ( cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS )
 
 log "Assembling GPT disk image"

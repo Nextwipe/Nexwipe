@@ -6,6 +6,22 @@ import sys
 from . import report
 
 
+def _lab_jobs():
+    """Erase jobs only on a lab stick: the nw_erase package is copied onto lab images only (build.sh)."""
+    try:
+        from nw_erase import jobs
+    except ImportError:
+        return None
+    from . import allowlist, ata
+
+    def temperature(name):
+        return ((ata.smart_extras(name, allowlist.run) or {}).get("value") or {}).get("temperature_c")
+
+    lab = jobs.read_lab_list(os.environ.get("NW_LAB_LIST", "/etc/nw-eraser/lab-serials.txt"))
+    print(f"nw-eraser lab stick: {len(lab)} test drive(s) may be erased", file=sys.stderr, flush=True)
+    return jobs.Jobs(os.environ.get("NW_STATE", "/var/lib/nweraser"), lab, temperature=temperature)
+
+
 def main(argv: list) -> int:
     root = os.environ.get("NW_ROOT", "/")
     detect = lambda: report.detect_all(root)  # noqa: E731
@@ -19,7 +35,7 @@ def main(argv: list) -> int:
     if cmd == "serve":
         from .server import make_server
         screen = os.environ.get("NW_SCREEN", os.path.join(os.path.dirname(__file__), "..", "..", "screen"))
-        make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088"))).serve_forever()
+        make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088")), jobs=_lab_jobs()).serve_forever()
         return 0
     if cmd == "text":
         from .text_view import loop

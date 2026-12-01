@@ -10,6 +10,7 @@ import mmap
 import os
 import random
 import stat
+import threading
 import time
 
 from .standards import BLOCK, RESUMABLE, STANDARDS, plan
@@ -132,10 +133,34 @@ class Heat:
         self.paused_seconds += self.clock() - start
 
 
-def write_pass(disk: Disk, pattern, errs: _Errors, progress=None, heat: Heat = None):
+class Control:
+    """Pause / cancel from the screen, checked before every block (plan: pause/resume/cancel during overwrite only)."""
+
+    def __init__(self):
+        self.running = threading.Event()
+        self.running.set()
+        self.cancelled = False
+
+    def pause(self):
+        self.running.clear()
+
+    def resume(self):
+        self.running.set()
+
+    def cancel(self):
+        self.cancelled = True
+        self.running.set()
+
+    def check(self):
+        self.running.wait()
+        if self.cancelled:
+            raise Stop("Cancelled by technician")
+
+
+def write_pass(disk: Disk, pattern, errs: _Errors, progress=None, tick=None):
     for off in range(0, disk.size, BLOCK):
-        if heat:
-            heat.check()
+        if tick:
+            tick()
         n = min(BLOCK, disk.size - off)
         _attempt(lambda o, k: disk.pwrite(pattern.data(o, k), o), disk, off, n, errs, "write")
         if progress:
@@ -159,10 +184,12 @@ def sample_blocks(nblocks: int, pct: float, rng) -> list:
     return picks
 
 
-def verify(disk: Disk, pattern, pct: float, rng, errs: _Errors) -> int:
+def verify(disk: Disk, pattern, pct: float, rng, errs: _Errors, tick=None) -> int:
     """Read sampled blocks back; every mismatching or unreadable sector is one read error (R5). Returns blocks read."""
     blocks = sample_blocks(math.ceil(disk.size / BLOCK), pct, rng)
     for b in blocks:
+        if tick:
+            tick()
         off = b * BLOCK
         n = min(BLOCK, disk.size - off)
 
@@ -198,7 +225,7 @@ def _load(state_path, standard, size):
 
 
 def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, allow_block_device: bool = False,
-        rng=None, progress=None, state_path: str = None, heat: Heat = None) -> dict:
+        rng=None, progress=None, state_path: str = None, heat: Heat = None, control: Control = None) -> dict:
     """Erase path with a standard. Result is only "Erased" or "Not erased" (R1); any error → Not erased (R5).
 
     state_path (one file per drive, e.g. resume/<serial>.json on the stick): progress saved before each step, so a run
@@ -222,6 +249,13 @@ def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, a
     steps, vrng = plan(standard, random.Random(seed)), random.Random(seed + 1)
     writes = [p for k, p in steps[:first] if k == "write"]
     reason, last, done = None, writes[-1] if writes else None, False
+
+    def tick():
+        if control:
+            control.check()
+        if heat:
+            heat.check()
+
     try:
         for i, (kind, pattern) in enumerate(steps):
             if i < first:
@@ -235,11 +269,13 @@ def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, a
                     state_path = None
             t = time.time()
             if kind == "write":
-                write_pass(disk, pattern, errs, progress and (lambda d, s, i=i: progress(i, d, s)), heat)
+                write_pass(disk, pattern, errs, progress and (lambda d, s, i=i: progress(i, d, s)), tick)
                 last = pattern
                 log.append({"step": "overwrite", "pattern": pattern.label, "seconds": round(time.time() - t, 1)})
             else:
-                n = verify(disk, last, verify_pct, vrng, errs)
+                if progress:
+                    progress(i, 0, 0)
+                n = verify(disk, last, verify_pct, vrng, errs, control and control.check)
                 log.append({"step": "verify", "pattern": last.label, "blocks_read": n,
                             "seconds": round(time.time() - t, 1)})
         done = True

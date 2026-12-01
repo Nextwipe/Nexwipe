@@ -18,11 +18,14 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Owner decision 2026-11-30: start-up tests run on the Dell, not on virtual laptops on the owner's Mac.
 - **Part 2 (unlocking) paused** (2026-12-01): freeze lock and HPA/DCO exist only on SATA drives and no SATA laptop is
   available. Resumes when one turns up; the Dell (NVMe) cannot test it.
-- **Part 3 started** (branch `eraser-m1-boot-detect`): overwrite engine `eraser/engine/nw_overwrite/` — 17 overwrite-only
+- **Part 3 started** (branch `eraser-m1-boot-detect`): overwrite engine `eraser/engine/nw_erase/` — 17 overwrite-only
   standards, bad-sector halving with 3 tries, error limit, NIST-sampling verification, Erased/Not erased rules. Tested on
   virtual disks and in CI on real Linux disks with kernel-made bad sectors. **Not on the stick** (erasing still off).
   Design: [`2026-12-01-eraser-m1-part3-overwrite-engine-design.md`](../../../superpowers/specs/2026-12-01-eraser-m1-part3-overwrite-engine-design.md).
-  Still to do in part 3: resume after power cut, temperature pause, several drives at once, pause/cancel, screen and report.
+  Since then: resume after a power cut, heat pause, several drives at once, and a **lab image** (built by hand) that
+  erases from the laptop screen — only drives on `eraser/image/lab-serials.txt` (ships empty), typed ERASE, pause/cancel
+  ([part 3b design](../../../superpowers/specs/2026-12-01-eraser-m1-part3b-lab-erasing-design.md)). The normal image still
+  cannot erase. **Still to do in part 3:** first real wipe of a DISPOSABLE drive with the lab stick.
 - Lab checks still open: sedutil Pyrite/Ruby/Block SID codes, NVMe boot partitions, NVMe write protection, Chromium
   graphics on other laptops (Intel, other makers), SATA drives.
 

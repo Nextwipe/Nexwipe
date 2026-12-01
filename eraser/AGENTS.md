@@ -3,9 +3,13 @@
 This folder is the only place in the repository allowed to hold erasure code (root `AGENTS.md`). It builds a separate
 stick image; the read-only station in `agent-handoff/` never shares code or image with it.
 
-**Part 1 (current, preview) contains no erase code at all.** Every command the engine runs must be on
-`engine/nw_eraser/allowlist.py`, and every shape there is read-only. `image/verify-image.sh` fails the build if erase
-strings appear anywhere in the engine.
+**Erase code lives only in `engine/nw_erase/`, and only the LAB image carries it** (`ND_VARIANT=lab`, built by hand in
+CI). The normal image has no erase code at all: `image/verify-image.sh` fails it if `nw_erase` is present or erase
+strings appear anywhere in the program; in a lab image it still fails on erase strings outside `nw_erase/`.
+`engine/nw_eraser/` (detection, screen server) stays read-only: every command it runs is on `allowlist.py`, all read-only.
+A lab image erases only drives whose serial is in `image/lab-serials.txt` (ships empty) — test-lab mode, rule 7 below —
+until app approval and signed stick setups exist (milestone 2). Design:
+`docs/superpowers/specs/2026-12-01-eraser-m1-part3b-lab-erasing-design.md`.
 
 ## Safety rules (from `docs/plans/blancco-replica/before-we-start/safety-rules.md`)
 1. **Never the boot stick.** Found by device ancestry and the marker file `/.disk/nexwipe-eraser`; never selectable.

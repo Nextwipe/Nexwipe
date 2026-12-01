@@ -9,7 +9,7 @@ Part 2 (freeze lock, HPA/DCO) only matters on SATA drives and no SATA laptop is 
 works the same on NVMe and SATA and needs no unlocking. Part 2 resumes when a SATA laptop turns up.
 
 ## What part 3 builds
-A Python package `eraser/engine/nw_overwrite/` that, given a disk (or a file standing in for one), runs a standard's pass
+A Python package `eraser/engine/nw_erase/` that, given a disk (or a file standing in for one), runs a standard's pass
 list over **every** block, verifies, and returns **Erased** or **Not erased** with the reason.
 
 | Piece | Does | Plan rows |
@@ -35,7 +35,7 @@ Extended Firmware (need firmware commands or hidden-area removal → part 4).
 - **Last partial block** (disk size not a multiple of 1 MiB) is written and verified like any other.
 
 ## Safety (unchanged rules, plus)
-- `nw_overwrite` is **not copied onto the stick** (`build.sh` copies only `engine/nw_eraser`) and `verify-image.sh` keeps
+- `nw_erase` is **not copied onto the stick** (`build.sh` copies only `engine/nw_eraser`) and `verify-image.sh` keeps
   refusing write-mode opens there. Nothing in part 3 can erase on a laptop. Switching erasing on is a later, separate step
   with the two-key start, boot-stick refusal, lab-list mode and dry run (safety rules 1–7).
 - `wipe.py` refuses a path that is not a regular file unless the caller passes `allow_block_device=True`; only the CI test

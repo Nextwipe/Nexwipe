@@ -1,8 +1,10 @@
 """
 Local web server for the laptop screen: serves the page and GET /api/drives on 127.0.0.1 only.
 
-It only hands out information. Every method except GET is refused, files come only from the screen folder,
-and requests naming any host other than this laptop are refused (stops look-alike-name tricks).
+Files come only from the screen folder, and requests naming any host other than this laptop are refused (stops
+look-alike-name tricks). Erasing exists only on a lab stick (jobs from nw_erase); otherwise every POST is refused.
+POSTs must be JSON with the X-NexWipe header, which a plain web form cannot send; the drive is looked up in the
+latest scan by id, never taken as a path from the page.
 The scan runs in the background, so a slow or dying drive never freezes the screen.
 """
 from __future__ import annotations
@@ -51,7 +53,7 @@ class Scan:
             self.done.set()
 
 
-def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088) -> ThreadingHTTPServer:
+def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, jobs=None) -> ThreadingHTTPServer:
     screen_dir = os.path.realpath(screen_dir)
     scan = Scan(detect)
 
@@ -83,6 +85,9 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088) -> 
             if not self._host_ok():
                 return self._refuse(403)
             url = urlsplit(self.path)
+            if url.path == "/api/erase":
+                body = json.dumps(jobs.options() if jobs else {"enabled": False}).encode()
+                return self._send(200, body, "application/json", {"Cache-Control": "no-store"})
             if url.path == "/api/drives":
                 if url.query == "rescan=1":
                     scan.start()
@@ -100,10 +105,44 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088) -> 
                 ctype += "; charset=utf-8"
             self._send(200, body, ctype)
 
+        def _json(self, code: int, obj: dict):
+            self._send(code, json.dumps(obj).encode(), "application/json", {"Cache-Control": "no-store"})
+
+        def do_POST(self):
+            if not self._host_ok() or self.headers.get("X-NexWipe") != "1" \
+                    or (self.headers.get("Content-Type") or "").split(";")[0] != "application/json":
+                return self._refuse(403)
+            if not jobs:
+                return self._json(403, {"error": "This stick cannot erase."})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                req = json.loads(self.rfile.read(n)) if 0 < n <= 4096 else None
+            except ValueError:
+                req = None
+            if not isinstance(req, dict):
+                return self._json(400, {"error": "Bad request."})
+            path = urlsplit(self.path).path
+            from nw_erase.jobs import Refused
+            try:
+                if path == "/api/erase":
+                    with scan.lock:
+                        rep = scan.state.get("report") or {}
+                    drive = next((d for d in rep.get("drives", []) if d.get("id") == req.get("drive")), None)
+                    if not drive:
+                        raise Refused("Drive not found. Scan again.")
+                    return self._json(200, jobs.start(drive, req.get("standard"), req.get("verify_pct"),
+                                                      req.get("confirm"), bool(req.get("dry_run"))))
+                parts = path.split("/")  # /api/jobs/<id>/<action>
+                if len(parts) == 5 and parts[:3] == ["", "api", "jobs"]:
+                    return self._json(200, jobs.act(parts[3], parts[4]))
+                return self._refuse(404)
+            except Refused as e:
+                return self._json(400, {"error": str(e)})
+
         def _no(self):
             self._refuse(405)
 
-        do_POST = do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _no
+        do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _no
 
     srv = ThreadingHTTPServer((HOST, port), Handler)
     srv.daemon_threads = True

@@ -80,3 +80,12 @@ def plan(key: str, rng=None) -> list:
     if steps[-1][0] != "verify":
         steps.append(("verify", None))
     return steps
+
+
+def step_names(key: str) -> list:
+    """Plain names of a standard's steps, in the order plan() runs them (for the screen and dry run)."""
+    names = {"V": "verification", "RB": "random byte", "AP": "aperiodic random"}
+    tokens = STANDARDS[key][1].split()
+    if tokens[-1] != "V":
+        tokens.append("V")
+    return [names.get(t, f"0x{t}") for t in tokens]

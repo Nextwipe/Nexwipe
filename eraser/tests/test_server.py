@@ -91,9 +91,28 @@ class ServerTest(unittest.TestCase):
 
     def test_only_get(self):
         self.start(lambda: REPORT)
-        for m in ("POST", "PUT", "DELETE", "PATCH"):
+        for m in ("PUT", "DELETE", "PATCH"):
             with self.subTest(m=m):
                 self.assertEqual(self.get("/api/drives", method=m)[0], 405)
+        self.assertEqual(self.get("/api/erase", method="POST")[0], 403)  # no X-NexWipe header / JSON body
+
+    def post(self, path, body, headers=None):
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), method="POST",
+                                     headers=headers if headers is not None
+                                     else {"Content-Type": "application/json", "X-NexWipe": "1"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raw = e.read()
+            return e.code, json.loads(raw) if raw.startswith(b"{") else raw.decode()
+
+    def test_production_stick_cannot_erase(self):
+        self.start(lambda: REPORT)
+        self.wait_ready()
+        self.assertEqual(json.loads(self.get("/api/erase")[1]), {"enabled": False})
+        self.assertEqual(self.post("/api/erase", {"drive": "d1", "confirm": "ERASE"}),
+                         (403, {"error": "This stick cannot erase."}))
 
     def test_foreign_host_refused(self):
         # a web page elsewhere cannot reach this server through a look-alike name (DNS rebinding)

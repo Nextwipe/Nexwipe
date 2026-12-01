@@ -9,8 +9,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "engine"))
-from nw_overwrite import wipe  # noqa: E402
-from nw_overwrite.standards import plan  # noqa: E402
+from nw_erase import wipe  # noqa: E402
+from nw_erase.standards import plan  # noqa: E402
 
 MB = 1 << 20
 

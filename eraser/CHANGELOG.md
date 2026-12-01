@@ -3,11 +3,16 @@
 Plain-language record of what changed, for sharing with the client. Newest first. One line per change; technical
 detail is in the git history and in `eraser/tests/lab/`. Add a line here with every eraser change.
 
-**Where it stands:** the eraser stick starts a laptop and shows its drives with health and warnings. The wiping
-engine is built and tested on test disks, but it is **not on the stick yet** — the stick cannot erase anything until
-the safety locks, the report and real-drive tests are done.
+**Where it stands:** the normal eraser stick starts a laptop and shows its drives with health and warnings; it cannot
+erase. A separate **lab stick** can now erase from the laptop screen, but only test drives whose serial is on its list
+(the list starts empty). It still needs its first real-drive test on a spare drive. The full report (part 5), the
+drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-01
+- New lab stick (built only on request): erase from the laptop screen — choose a standard, see every step, type ERASE
+  to confirm, watch progress, pause, resume or cancel (cancel = "Not erased"), see Erased / Not erased. It erases only
+  drives on its test list, re-checks the drive's serial just before starting, and never offers the stick itself or
+  USB/SD devices. Results and resume progress are saved on the stick. The normal stick is unchanged and cannot erase.
 - Wiping engine can wipe several drives at the same time (for desktops with 2–4 drives); a problem on one drive never
   affects another drive's result.
 - Wiping pauses when a drive gets too hot (65 °C) and continues once it cools (55 °C); a drive that stays hot for

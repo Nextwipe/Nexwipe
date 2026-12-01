@@ -10,8 +10,8 @@ ERASER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 IMAGE = os.path.join(ERASER, "image")
 
 
-def verify(root):
-    return subprocess.run(["bash", os.path.join(IMAGE, "verify-image.sh"), root], capture_output=True, text=True)
+def verify(root, *variant):
+    return subprocess.run(["bash", os.path.join(IMAGE, "verify-image.sh"), root, *variant], capture_output=True, text=True)
 
 
 def read(name):
@@ -33,6 +33,34 @@ class VerifyImageTest(unittest.TestCase):
     def test_verify_passes_real_engine(self):
         p = verify(self.root)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def add_erase_engine(self):
+        shutil.copytree(os.path.join(ERASER, "engine", "nw_erase"), os.path.join(self.root, "opt/nw-eraser/nw_erase"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+
+    def test_erase_engine_only_in_lab_image(self):
+        self.add_erase_engine()
+        for variant in ((), ("production",), ("vm-test",)):
+            with self.subTest(variant=variant):
+                p = verify(self.root, *variant)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn("erase engine (nw_erase) in a non-lab image", p.stdout)
+        p = verify(self.root, "lab")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_lab_image_still_keeps_erase_code_out_of_the_detection_program(self):
+        self.add_erase_engine()
+        with open(os.path.join(self.root, "opt/nw-eraser/nw_eraser/x.py"), "w") as f:
+            f.write("flags = os.O_RDWR\n")
+        self.assertNotEqual(verify(self.root, "lab").returncode, 0)
+
+    def test_lab_build_bits(self):
+        b = read("build.sh")
+        self.assertIn('if [[ "$VARIANT" == "lab" ]]; then', b)
+        self.assertIn('cp -r "$ENGINE_SRC/nw_erase"', b)
+        self.assertIn('rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt"', b)  # never left behind for a later image
+        self.assertIn('verify-image.sh" "$ROOT" "$VARIANT"', b)
+        self.assertEqual([l for l in read("lab-serials.txt").splitlines() if l.strip() and not l.startswith("#")], [])
 
     def test_verify_catches_erase_string(self):
         for bad in ('"--security-erase"', '["nvme", "format"]', '"--sanitize-block-erase"', 'os.O_RDWR', 'shell=True',

@@ -8,10 +8,10 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">N</span> NexWipe Eraser <span class="badge">preview · no erasing</span></div>
+  <div class="brand"><span class="logo" aria-hidden="true">N</span> NexWipe Eraser <span class="badge" id="badge">preview · no erasing</span></div>
   <div class="ver" id="version"></div>
 </header>
-<p class="banner" role="note">This stick cannot erase. It only shows what it finds.</p>
+<p class="banner" id="banner" role="note">This stick cannot erase. It only shows what it finds.</p>
 <main>
   <section id="machine" class="machine" aria-label="Laptop"></section>
   <section id="machine-warnings" aria-label="Laptop warnings"></section>
@@ -22,6 +22,17 @@
   <section id="drives" aria-live="polite"></section>
   <p id="hidden" class="hidden-media"></p>
 </main>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Erase this drive?</h2>
+  <p id="target" class="target"></p>
+  <label>Erasure standard <select id="std"></select></label>
+  <label>Check after erasing (% of the drive) <input id="pct" type="number" min="1" max="100" step="1"></label>
+  <p id="steps" class="steps"></p>
+  <p class="danger">Everything on this drive will be destroyed. This cannot be undone.</p>
+  <label><span>Type <b>ERASE</b> to confirm</span> <input id="typed" autocomplete="off" spellcheck="false"></label>
+  <p id="confirm-error" class="bad" role="alert"></p>
+  <div class="actions"><button id="no" type="button">No, go back</button><button id="yes" type="button" class="danger-btn" disabled>Yes, erase</button></div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

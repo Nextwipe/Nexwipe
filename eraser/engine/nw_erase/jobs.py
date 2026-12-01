@@ -1,0 +1,153 @@
+"""Erase jobs for the laptop screen (lab stick only): every safety check before a wipe, progress, pause/cancel,
+progress files for resume and saved results. Design: docs/superpowers/specs/2026-12-01-eraser-m1-part3b-lab-erasing-design.md
+"""
+import json
+import os
+import re
+import threading
+import time
+
+from . import wipe
+from .standards import RESUMABLE, STANDARDS, step_names
+
+DEFAULT_STANDARD = "hmg_is5_lower"  # until the Prepare stick page sets one (plan step 08)
+DEFAULT_VERIFY_PCT = 1
+
+
+class Refused(Exception):
+    """A wipe request that fails a safety check; the message is shown on the screen."""
+
+
+def read_lab_list(path: str) -> set:
+    try:
+        with open(path) as f:
+            return {s.strip() for s in f if s.strip() and not s.startswith("#")}
+    except OSError:
+        return set()
+
+
+def _safe_name(serial: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]", "_", serial)
+
+
+class Jobs:
+    def __init__(self, state_dir: str, lab_serials: set, by_id_dir: str = "/dev/disk/by-id", dev_dir: str = "/dev",
+                 temperature=None, runner=wipe.run, allow_block_device: bool = True):
+        self.state_dir, self.lab = state_dir, lab_serials
+        self.by_id_dir, self.dev_dir = by_id_dir, dev_dir
+        self.temperature, self.runner, self.allow_block_device = temperature, runner, allow_block_device
+        self.lock, self.jobs, self.controls = threading.Lock(), {}, {}
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.lab)
+
+    def _path(self, sub: str, name: str) -> str:
+        return os.path.join(self.state_dir, sub, name)
+
+    def options(self) -> dict:
+        with self.lock:
+            jobs = [dict(j) for j in self.jobs.values()]
+        return {"enabled": self.enabled, "lab_serials": sorted(self.lab), "default_standard": DEFAULT_STANDARD, "default_verify_pct": DEFAULT_VERIFY_PCT,
+                "standards": [{"key": k, "name": n, "steps": step_names(k), "resumable": k in RESUMABLE}
+                              for k, (n, _) in STANDARDS.items()],
+                "jobs": jobs, "interrupted": self.interrupted()}
+
+    def interrupted(self) -> list:
+        """Runs cut off by a power loss: restarting the same standard on the same drive continues them."""
+        out, folder = [], os.path.join(self.state_dir, "resume")
+        for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            try:
+                with open(os.path.join(folder, f)) as fh:
+                    s = json.load(fh)
+                out.append({"serial": f[:-5], "standard": s["standard"], "step": s["step"] + 1})
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        return out
+
+    def _same_device(self, name: str, serial: str) -> bool:
+        """The serial is read again just before opening: a /dev/disk/by-id link naming it must point to this drive."""
+        want = os.path.realpath(os.path.join(self.dev_dir, name))
+        tag = serial.replace(" ", "_")
+        try:
+            links = os.listdir(self.by_id_dir)
+        except OSError:
+            return False
+        return any(tag in link and os.path.realpath(os.path.join(self.by_id_dir, link)) == want for link in links)
+
+    def start(self, drive: dict, standard: str, verify_pct: float, confirm: str, dry_run: bool = False) -> dict:
+        if not self.enabled:
+            raise Refused("This stick cannot erase.")
+        if standard not in STANDARDS:
+            raise Refused("Unknown erasure standard.")
+        if not isinstance(verify_pct, (int, float)) or not 0 < verify_pct <= 100:
+            raise Refused("Verification must be above 0% and at most 100%.")
+        serial, name = (drive.get("serial") or "").strip(), drive.get("name") or ""
+        if not serial or serial not in self.lab:
+            raise Refused("This drive is not on this lab stick's list of test drives.")
+        if dry_run:
+            return {"dry_run": True, "drive": drive.get("id"), "device": f"/dev/{name}", "serial": serial,
+                    "standard": STANDARDS[standard][0], "steps": step_names(standard), "verify_pct": verify_pct}
+        if confirm != "ERASE":
+            raise Refused("Type ERASE to confirm.")
+        if not self._same_device(name, serial):
+            raise Refused("The drive changed since the scan. Scan again.")
+        with self.lock:
+            if any(j["state"] in ("running", "paused") and (j["name"] == name or j["serial"] == serial)
+                   for j in self.jobs.values()):
+                raise Refused("This drive is already being erased.")
+            job_id = f"j{len(self.jobs) + 1}"
+            job = {"id": job_id, "drive": drive.get("id"), "name": name, "serial": serial, "model": drive.get("model"),
+                   "standard": STANDARDS[standard][0], "steps": step_names(standard), "step": 0, "done_bytes": 0,
+                   "total_bytes": drive.get("capacity_bytes") or 0, "state": "running", "started": time.time(),
+                   "result": None}
+            self.jobs[job_id] = job
+            self.controls[job_id] = wipe.Control()
+        threading.Thread(target=self._run, args=(job_id, standard, verify_pct), daemon=True).start()
+        return dict(job)
+
+    def _run(self, job_id: str, standard: str, verify_pct: float):
+        job, control = self.jobs[job_id], self.controls[job_id]
+
+        def progress(i, done, total):
+            job.update(step=i, done_bytes=done, total_bytes=total or job["total_bytes"])
+
+        try:
+            os.makedirs(os.path.join(self.state_dir, "resume"), exist_ok=True)
+        except OSError:
+            pass  # read-only stick: wipe.run notes that resume is off
+        heat = wipe.Heat(lambda: self.temperature(job["name"])) if self.temperature else None
+        try:
+            result = self.runner(os.path.join(self.dev_dir, job["name"]), standard, verify_pct=verify_pct,
+                                 allow_block_device=self.allow_block_device, progress=progress, heat=heat,
+                                 control=control, state_path=self._path("resume", _safe_name(job["serial"]) + ".json"))
+        except Exception as e:  # noqa: BLE001 - never Erased; the reason is shown
+            result = {"result": "Not erased", "reason": f"Engine error: {e}"[:300], "notes": []}
+        result = {"drive": {k: job[k] for k in ("serial", "model", "name")}, **result}
+        try:
+            os.makedirs(os.path.join(self.state_dir, "results"), exist_ok=True)
+            with open(self._path("results", f"{_safe_name(job['serial'])}-{time.strftime('%Y%m%d-%H%M%S')}.json"), "w") as f:
+                json.dump(result, f, indent=1)
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError as e:
+            result.setdefault("notes", []).append(f"Result could not be saved to the stick ({e.strerror})")
+        with self.lock:
+            job.update(state="done", result={k: result.get(k) for k in ("result", "reason", "notes", "steps")})
+
+    def act(self, job_id: str, action: str) -> dict:
+        with self.lock:
+            job, control = self.jobs.get(job_id), self.controls.get(job_id)
+            if not job or job["state"] == "done":
+                raise Refused("No such running job.")
+            if action == "pause":
+                control.pause()
+                job["state"] = "paused"
+            elif action == "resume":
+                control.resume()
+                job["state"] = "running"
+            elif action == "cancel":
+                control.cancel()
+            else:
+                raise Refused("Unknown action.")
+            return dict(job)

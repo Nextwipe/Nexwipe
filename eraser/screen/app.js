@@ -1,4 +1,4 @@
-// NexWipe Eraser laptop screen (part 1: shows drives and warnings; there is no erase function).
+// NexWipe Eraser laptop screen: shows drives and warnings. Erasing appears only on a lab stick (GET /api/erase).
 "use strict";
 const $ = (id) => document.getElementById(id);
 const LEVEL = { block: "BLOCKS ERASURE", warn: "WARNING", info: "INFO" };
@@ -34,6 +34,7 @@ function warnings(list) {
 }
 
 function driveCard(d) {
+  drivesById[d.id] = d;
   return el("article", { class: "card", "aria-label": `${d.id} ${d.model || ""}` },
     el("h2", {}, el("span", { class: "id" }, d.id), el("span", {}, d.model || "Model not reported"), el("span", { class: "kind" }, d.kind)),
     el("div", { class: "facts" },
@@ -41,7 +42,8 @@ function driveCard(d) {
       fact("Serial", d.serial ? el("b", {}, d.serial) : el("span", { class: "unknown" }, "not reported")),
       d.firmware ? fact("Firmware", el("b", {}, d.firmware)) : null,
       healthFact(d)),
-    warnings(d.warnings || []));
+    warnings(d.warnings || []),
+    el("div", { class: "erase-area", id: `ea-${d.id}`, hidden: "" }));
 }
 
 function machine(m) {
@@ -77,6 +79,7 @@ function show(state) {
   $("count").textContent = r.drives.length ? `Drives: ${r.drives.length}` : "No internal drives found";
   drives.replaceChildren(...(r.drives.length ? r.drives.map(driveCard) : [el("div", { class: "empty" }, "No internal drives found on this laptop.")]));
   const h = r.hidden_removable || [];
+  renderErase();
   $("hidden").textContent = h.length ? `Hidden (removable, will not be erased): ${h.map((x) => `${x.model || x.name} ${gb(x.size_bytes)}`).join(", ")}` : "";
   return true;
 }
@@ -91,5 +94,116 @@ async function poll(rescan) {
   setTimeout(() => poll(false), 2000);
 }
 
+// ---- erasing (lab stick only) ------------------------------------------------------------------------------
+const drivesById = {};
+let erase = { enabled: false }, target = null;
+const pctOf = (j) => (j.total_bytes ? Math.min(100, Math.floor((100 * j.done_bytes) / j.total_bytes)) : 0);
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-NexWipe": "1" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `The engine refused (${r.status}).`);
+  return j;
+}
+
+function jobView(j) {
+  const box = [];
+  if (j.state === "done") {
+    const r = j.result || {};
+    box.push(el("div", { class: "result" }, r.result === "Erased" ? el("b", { class: "ok" }, "Erased") : el("b", { class: "bad" }, "Not erased"),
+      ` · ${j.standard}`, r.reason ? ` · ${r.reason}` : ""));
+    for (const n of r.notes || []) box.push(el("div", {}, n));
+    return box;
+  }
+  const step = j.steps[j.step] || "";
+  box.push(el("div", { class: "row" }, el("b", {}, j.state === "paused" ? "Paused" : "Erasing"),
+    `${j.standard} · step ${j.step + 1} of ${j.steps.length}: ${step}${step === "verification" ? "" : ` · ${pctOf(j)}%`}`));
+  box.push(el("progress", { max: "100", value: String(step === "verification" ? 100 : pctOf(j)) }));
+  const act = (a, label, cls) => {
+    const b = el("button", { type: "button", class: cls || "" }, label);
+    b.addEventListener("click", () => post(`/api/jobs/${j.id}/${a}`, {}).then(loadErase, (e) => alertLine(j.drive, e.message)));
+    return b;
+  };
+  box.push(el("div", { class: "row" }, j.state === "paused" ? act("resume", "Resume") : act("pause", "Pause"), act("cancel", "Cancel (drive will be Not erased)", "danger-btn")));
+  return box;
+}
+
+function alertLine(driveId, text) {
+  const area = $(`ea-${driveId}`);
+  if (area) area.append(el("div", { class: "bad", role: "alert" }, text));
+}
+
+function renderErase() {
+  document.body.classList.toggle("lab", !!erase.enabled);
+  if (erase.enabled) {
+    $("badge").textContent = "LAB BUILD · erases only listed test drives";
+    $("banner").textContent = "Lab stick: it can erase only the test drives on its list. Never use it on a customer's laptop.";
+  }
+  for (const d of Object.values(drivesById)) {
+    const area = $(`ea-${d.id}`);
+    if (!area) continue;
+    area.hidden = !erase.enabled;
+    if (!erase.enabled) continue;
+    const jobs = (erase.jobs || []).filter((j) => j.serial === d.serial);
+    const job = jobs[jobs.length - 1];
+    const kids = [];
+    const busy = job && job.state !== "done";
+    if (job) kids.push(...jobView(job));
+    const cut = (erase.interrupted || []).find((x) => x.serial === d.serial);
+    if (cut && !busy) kids.push(el("div", { class: "w warn" }, `A wipe with ${cut.standard} was interrupted at step ${cut.step}. Start the same standard again to continue from that step.`));
+    if (!busy) {
+      if ((erase.lab_serials || []).includes(d.serial)) {
+        const b = el("button", { type: "button", class: "danger-btn" }, job ? "Erase again…" : "Erase…");
+        b.addEventListener("click", () => openConfirm(d, cut));
+        kids.push(el("div", { class: "row" }, b));
+      } else kids.push(el("div", { class: "unknown" }, "Not on this lab stick's list of test drives, so it cannot be erased."));
+    }
+    area.replaceChildren(...kids);
+  }
+}
+
+function showSteps() {
+  const s = (erase.standards || []).find((x) => x.key === $("std").value);
+  $("steps").textContent = s ? `Steps: ${s.steps.join(" → ")}` : "";
+}
+
+function openConfirm(d, cut) {
+  target = d;
+  $("target").textContent = `${d.id} · ${d.model || "Model not reported"} · serial ${d.serial} · ${gb(d.capacity_bytes)}`;
+  $("std").replaceChildren(...(erase.standards || []).map((s) => el("option", { value: s.key }, s.name)));
+  const byName = cut && (erase.standards || []).find((s) => s.key === cut.standard);
+  $("std").value = byName ? byName.key : erase.default_standard;
+  $("pct").value = erase.default_verify_pct;
+  $("typed").value = "";
+  $("yes").disabled = true;
+  $("confirm-error").textContent = "";
+  showSteps();
+  $("confirm").showModal();
+  $("typed").focus();
+}
+
+$("std").addEventListener("change", showSteps);
+$("typed").addEventListener("input", () => { $("yes").disabled = $("typed").value !== "ERASE"; });
+$("no").addEventListener("click", () => $("confirm").close());
+$("yes").addEventListener("click", async () => {
+  try {
+    await post("/api/erase", { drive: target.id, standard: $("std").value, verify_pct: Number($("pct").value), confirm: $("typed").value });
+    $("confirm").close();
+    loadErase();
+  } catch (e) {
+    $("confirm-error").textContent = e.message;
+  }
+});
+
+async function loadErase() {
+  try {
+    erase = await (await fetch("/api/erase", { cache: "no-store" })).json();
+  } catch (e) {
+    return;
+  }
+  renderErase();
+}
+
 $("rescan").addEventListener("click", () => poll(true));
 poll(false);
+loadErase().then(() => { if (erase.enabled) setInterval(loadErase, 1500); });

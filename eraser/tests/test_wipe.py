@@ -8,15 +8,15 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "engine"))
-from nw_overwrite import wipe  # noqa: E402
-from nw_overwrite.standards import BLOCK, STANDARDS, Fixed  # noqa: E402
+from nw_erase import wipe  # noqa: E402
+from nw_erase.standards import BLOCK, STANDARDS, Fixed  # noqa: E402
 
 SIZE = 3 * BLOCK + 512  # a partial last block on purpose
 
 
 def last_pattern_everywhere(path, steps_log, rng_seed, standard):
     """Independent checker: re-plan with the same seed and compare every byte against the last overwrite pattern."""
-    from nw_overwrite.standards import plan
+    from nw_erase.standards import plan
     seed = random.Random(rng_seed).getrandbits(64)  # run() plans from Random(seed)
     last = [p for k, p in plan(standard, random.Random(seed)) if k == "write"][-1]
     with open(path, "rb") as f:

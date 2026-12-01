@@ -1,10 +1,16 @@
 # Builds the NexWipe Eraser preview image (detection only, no erasing) on a GitHub Linux machine.
 # Separate from "Build NexWipe stick image" (the read-only station): different image, never uploaded to the app.
 # Result: Actions run page -> Artifacts -> nexwipe-eraser-preview-<commit> (.img.xz for a stick, vm-test for QEMU).
+# LAB image (can erase, only drives in eraser/image/lab-serials.txt): Actions -> "Run workflow" -> tick "lab".
 name: Build NexWipe Eraser image
 
 on:
   workflow_dispatch:
+    inputs:
+      lab:
+        description: "Also build the LAB image (erases only drives listed in eraser/image/lab-serials.txt)"
+        type: boolean
+        default: false
   push:
     paths:
       - eraser/**
@@ -39,6 +45,10 @@ jobs:
 
       - name: Build virtual-laptop test variant (same system, messages on the serial port)
         run: sudo ROOTFS_READY=1 ND_VARIANT=vm-test ./eraser/image/build.sh
+
+      - name: Build LAB image (only when started by hand with "lab" ticked)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.lab }}
+        run: sudo ROOTFS_READY=1 ND_VARIANT=lab ./eraser/image/build.sh
 
       - name: Compress and fingerprint
         working-directory: eraser/image/build

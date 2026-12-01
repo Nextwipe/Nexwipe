@@ -1,6 +1,7 @@
 """Plain-text fallback screen for tty1, used when the graphical screen cannot start on a laptop's graphics."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import textwrap
@@ -34,10 +35,17 @@ def _health(d: dict) -> str:
     return out
 
 
-def render(rep: dict, width: int = 80) -> str:
+def _lab() -> bool:
+    """A lab image carries the erase engine (build.sh copies nw_erase only into lab images)."""
+    return importlib.util.find_spec("nw_erase") is not None
+
+
+def render(rep: dict, width: int = 80, lab: bool = None) -> str:
     m = rep.get("machine") or {}
-    lines = [f"NexWipe Eraser {rep.get('version', '')} - preview, no erasing".strip(),
-             "This stick cannot erase. It only shows what it finds.",
+    lab = _lab() if lab is None else lab
+    lines = [f"NexWipe Eraser {rep.get('version', '')} - {'LAB BUILD' if lab else 'preview, no erasing'}".strip(),
+             "LAB stick: erases only its listed test drives, from the graphical screen only." if lab
+             else "This stick cannot erase. It only shows what it finds.",
              " ".join(x for x in (m.get("manufacturer"), m.get("model")) if x) or "Laptop model not reported", ""]
     for x in rep.get("machine_warnings", []):
         lines += _wrap(f"[{TAG[x['level']]}] ", x["text"], width)
