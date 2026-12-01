@@ -60,6 +60,8 @@ class VerifyImageTest(unittest.TestCase):
         self.assertIn('cp -r "$ENGINE_SRC/nw_erase"', b)
         self.assertIn('rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt"', b)  # never left behind for a later image
         self.assertIn('verify-image.sh" "$ROOT" "$VARIANT"', b)
+        self.assertIn("ReadWritePaths=-/var/lib/nweraser", b)    # engine still starts if the stick section is late
+        self.assertIn("ProtectKernelTunables=no", b)              # rtcwake + size rescan write to /sys (lab only)
         self.assertEqual([l for l in read("lab-serials.txt").splitlines() if l.strip() and not l.startswith("#")], [])
 
     def test_verify_catches_erase_string(self):

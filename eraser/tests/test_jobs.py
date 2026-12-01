@@ -32,11 +32,15 @@ class Lab(unittest.TestCase):
         with open(self.disk, "wb") as f:
             f.write(SECRET)
         os.symlink("../dev/sdz", os.path.join(t, "by-id", "ata-Spare_HDD_LAB123"))
+        os.makedirs(os.path.join(t, "sys", "sdz"))
+        with open(os.path.join(t, "sys", "sdz", "removable"), "w") as f:
+            f.write("0\n")
         self.state = os.path.join(t, "state")
 
     def jobs(self, lab=("LAB123",), **kw):
         t = self.tmp.name
-        return J.Jobs(self.state, set(lab), by_id_dir=os.path.join(t, "by-id"), dev_dir=os.path.join(t, "dev"), **kw)
+        return J.Jobs(self.state, set(lab), by_id_dir=os.path.join(t, "by-id"), dev_dir=os.path.join(t, "dev"),
+                      sys_block=os.path.join(t, "sys"), **kw)
 
     def wait_done(self, jobs, job_id):
         for _ in range(200):
@@ -52,7 +56,7 @@ class Lab(unittest.TestCase):
 
 class Refusals(Lab):
     def refused(self, jobs, msg, drive=DRIVE, **kw):
-        args = {"standard": "hmg_is5_lower", "verify_pct": 1, "confirm": "ERASE", **kw}
+        args = {"standard": "hmg_is5_lower", "verify_pct": 1, "confirm": "ERASE", "serial_seen": "LAB123", **kw}
         with self.assertRaises(J.Refused) as e:
             jobs.start(drive, **args)
         self.assertEqual(str(e.exception), msg)
@@ -68,8 +72,24 @@ class Refusals(Lab):
             self.refused(self.jobs(), "Verification must be above 0% and at most 100%.", verify_pct=pct)
 
     def test_drive_swapped_since_scan(self):
-        os.unlink(os.path.join(self.tmp.name, "by-id", "ata-Spare_HDD_LAB123"))
-        os.symlink("../dev/sdy", os.path.join(self.tmp.name, "by-id", "ata-Spare_HDD_LAB123"))
+        changed = "The drive changed since the scan. Scan again."
+        self.refused(self.jobs(), changed, serial_seen="OTHER")  # page confirmed a different drive
+        link = os.path.join(self.tmp.name, "by-id", "ata-Spare_HDD_LAB123")
+        os.unlink(link)
+        os.symlink("../dev/sdy", link)
+        self.refused(self.jobs(), changed)
+
+    def test_serial_must_match_exactly_not_inside_another_name(self):
+        by_id = os.path.join(self.tmp.name, "by-id")
+        os.unlink(os.path.join(by_id, "ata-Spare_HDD_LAB123"))
+        os.symlink("../dev/sdz", os.path.join(by_id, "ata-Samsung_SSD_870_EVO_S5XYZ"))   # "870" only in the model
+        os.symlink("../dev/sdz", os.path.join(by_id, "usb-Generic_Stick_870-0:0"))
+        self.refused(self.jobs(lab=("870",)), "The drive changed since the scan. Scan again.",
+                     drive={**DRIVE, "serial": "870"}, serial_seen="870")
+
+    def test_usb_or_removable_device_refused_at_start(self):
+        with open(os.path.join(self.tmp.name, "sys", "sdz", "removable"), "w") as f:
+            f.write("1\n")
         self.refused(self.jobs(), "The drive changed since the scan. Scan again.")
 
     def test_dry_run_needs_no_confirmation_and_touches_nothing(self):
@@ -82,7 +102,7 @@ class Refusals(Lab):
 class Runs(Lab):
     def test_wipe_saves_result_and_clears_progress(self):
         jobs = self.jobs()
-        job = jobs.start(DRIVE, "hmg_is5_lower", 100, "ERASE")
+        job = jobs.start(DRIVE, "hmg_is5_lower", 100, "ERASE", serial_seen="LAB123")
         done = self.wait_done(jobs, job["id"])
         self.assertEqual(done["result"]["result"], "Erased", done["result"])
         self.assertEqual(self.content(), b"\0" * len(SECRET))
@@ -95,10 +115,10 @@ class Runs(Lab):
     def test_pause_then_cancel_is_not_erased(self):
         gate = threading.Event()
         jobs = self.jobs(runner=lambda *a, **k: (gate.wait(5), wipe.run(*a, **k))[1])
-        job = jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE")
+        job = jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE", serial_seen="LAB123")
         self.assertEqual(jobs.act(job["id"], "pause")["state"], "paused")
         with self.assertRaises(J.Refused):  # one job per drive
-            jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE")
+            jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE", serial_seen="LAB123")
         gate.set()
         jobs.act(job["id"], "cancel")
         done = self.wait_done(jobs, job["id"])
@@ -112,17 +132,63 @@ class Runs(Lab):
             json.dump({"standard": "gutmann", "step": 6}, f)
         self.assertEqual(self.jobs().options()["interrupted"], [{"serial": "LAB123", "standard": "gutmann", "step": 7}])
 
+    def test_unlocking_runs_first_and_its_notes_reach_the_result(self):
+        calls = []
+
+        def unlocker(name, transport, log, may_sleep=True):
+            calls.append(may_sleep)
+            calls.append((name, transport))
+            log({"step": "unlock", "command": "hdparm -Np100 /dev/sdz", "ok": True})
+            return ["HPA hidden-area removal failed (optional step): data there may remain."]
+
+        jobs = self.jobs(unlocker=unlocker)
+        done = self.wait_done(jobs, jobs.start({**DRIVE, "transport": "sata"}, "hmg_is5_lower", 1, "ERASE",
+                                               serial_seen="LAB123")["id"])
+        self.assertEqual(calls, [True, ("sdz", "sata")])  # alone: may sleep
+        self.assertEqual(done["result"]["result"], "Erased")  # optional step (plan 11 R4)
+        self.assertIn("HPA hidden-area removal failed (optional step): data there may remain.", done["result"]["notes"])
+        self.assertEqual(done["result"]["steps"][0]["command"], "hdparm -Np100 /dev/sdz")
+
+    def test_unlocking_can_be_switched_off_and_never_crashes_the_job(self):
+        def boom(*a, **k):
+            raise RuntimeError("hdparm missing")
+
+        jobs = self.jobs(unlocker=boom)
+        done = self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE", serial_seen="LAB123")["id"])
+        self.assertEqual(done["result"]["result"], "Erased")
+        self.assertIn("Hidden-area check failed (optional step): hdparm missing", done["result"]["notes"])
+        jobs2 = self.jobs(unlocker=lambda *a, **k: self.fail("unlocker ran"))
+        self.wait_done(jobs2, jobs2.start(DRIVE, "hmg_is5_lower", 1, "ERASE", serial_seen="LAB123", remove_hidden=False)["id"])
+
     def test_engine_crash_is_never_erased(self):
         def boom(*a, **k):
             raise RuntimeError("disk vanished")
 
         jobs = self.jobs(runner=boom)
-        done = self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE")["id"])
+        done = self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE", serial_seen="LAB123")["id"])
         self.assertEqual(done["result"]["result"], "Not erased")
         self.assertIn("Engine error: disk vanished", done["result"]["reason"])
 
 
 class LabServer(Lab):
+    def test_duplicate_serials_refused(self):
+        jobs = self.jobs()
+        with redirect_stderr(io.StringIO()):
+            srv = server.make_server(self.tmp.name, detect=lambda: {"drives": [DRIVE, {**DRIVE, "id": "d2", "name": "sdy"}]},
+                                     port=0, jobs=jobs)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.assertTrue(srv.scan.done.wait(5))
+        req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/api/erase", method="POST",
+                                     data=json.dumps({"drive": "d1", "serial": "LAB123", "standard": "hmg_is5_lower",
+                                                      "verify_pct": 1, "confirm": "ERASE"}).encode(),
+                                     headers={"Content-Type": "application/json", "X-NexWipe": "1"})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=5)
+        self.assertIn("same serial number", json.loads(e.exception.read())["error"])
+        self.assertEqual(self.content(), SECRET)
+
     def test_screen_can_start_a_lab_wipe(self):
         jobs = self.jobs()
         with redirect_stderr(io.StringIO()):
@@ -146,7 +212,14 @@ class LabServer(Lab):
             opts = json.loads(r.read())
         self.assertTrue(opts["enabled"])
         self.assertEqual(post("/api/erase", {"drive": "d9", "confirm": "ERASE"}), (400, {"error": "Drive not found. Scan again."}))
-        code, job = post("/api/erase", {"drive": "d1", "standard": "hmg_is5_lower", "verify_pct": 1, "confirm": "ERASE"})
+        self.assertEqual(post("/api/erase", {"drive": "d1", "standard": "hmg_is5_lower", "verify_pct": 1, "confirm": "ERASE"}),
+                         (400, {"error": "The drive changed since the scan. Scan again."}))  # no confirmed serial
+        nested = urllib.request.Request(base + "/api/erase", data=b"[" * 4000, method="POST",
+                                        headers={"Content-Type": "application/json", "X-NexWipe": "1"})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(nested, timeout=5)
+        self.assertEqual(e.exception.code, 400)
+        code, job = post("/api/erase", {"drive": "d1", "serial": "LAB123", "standard": "hmg_is5_lower", "verify_pct": 1, "confirm": "ERASE"})
         self.assertEqual(code, 200, job)
         self.assertEqual(self.wait_done(jobs, job["id"])["result"]["result"], "Erased")
         self.assertEqual(post("/api/jobs/j1/cancel", {}), (400, {"error": "No such running job."}))

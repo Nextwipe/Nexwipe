@@ -115,6 +115,7 @@ function jobView(j) {
     for (const n of r.notes || []) box.push(el("div", {}, n));
     return box;
   }
+  if (j.state_text) return [el("div", { class: "w warn" }, j.state_text)];
   const step = j.steps[j.step] || "";
   box.push(el("div", { class: "row" }, el("b", {}, j.state === "paused" ? "Paused" : "Erasing"),
     `${j.standard} · step ${j.step + 1} of ${j.steps.length}: ${step}${step === "verification" ? "" : ` · ${pctOf(j)}%`}`));
@@ -187,7 +188,7 @@ $("typed").addEventListener("input", () => { $("yes").disabled = $("typed").valu
 $("no").addEventListener("click", () => $("confirm").close());
 $("yes").addEventListener("click", async () => {
   try {
-    await post("/api/erase", { drive: target.id, standard: $("std").value, verify_pct: Number($("pct").value), confirm: $("typed").value });
+    await post("/api/erase", { drive: target.id, serial: target.serial, standard: $("std").value, verify_pct: Number($("pct").value), confirm: $("typed").value });
     $("confirm").close();
     loadErase();
   } catch (e) {

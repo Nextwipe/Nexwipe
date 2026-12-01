@@ -31,7 +31,7 @@ class Disk:
         self.path = path
         if not (stat.S_ISREG(mode) or (is_blk and allow_block_device)):
             raise ValueError(f"refusing {path}: not a regular file" + ("" if is_blk else " or block device"))
-        flags = os.O_RDWR | (getattr(os, "O_DIRECT", 0) if is_blk else 0)
+        flags = os.O_RDWR | ((getattr(os, "O_DIRECT", 0) | os.O_EXCL) if is_blk else 0)  # O_EXCL: refused if mounted/held
         self.sector = _logical_sector(path) if is_blk else 512
         self.fd = os.open(path, flags)
         self.size = os.lseek(self.fd, 0, os.SEEK_END)

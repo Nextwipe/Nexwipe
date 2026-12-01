@@ -64,6 +64,19 @@ jobs:
           retention-days: 30
           compression-level: 0
           path: |
-            eraser/image/build/*.img.xz
+            eraser/image/build/*-production.img.xz
+            eraser/image/build/*-vm-test.img.xz
             eraser/image/build/*.sha256
             eraser/image/build/installed-packages.txt
+
+      # Separate download, so the lab image (which can erase) is never mistaken for the normal one.
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.lab }}
+        with:
+          name: nexwipe-eraser-LAB-erases-test-drives-${{ github.sha }}
+          retention-days: 30
+          compression-level: 0
+          path: |
+            eraser/image/build/*-lab.img.xz
+            eraser/image/build/*-lab.img.sha256
+            eraser/image/build/image-xz.sha256

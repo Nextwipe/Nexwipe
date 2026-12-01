@@ -32,9 +32,10 @@ def _safe_name(serial: str) -> str:
 
 class Jobs:
     def __init__(self, state_dir: str, lab_serials: set, by_id_dir: str = "/dev/disk/by-id", dev_dir: str = "/dev",
-                 temperature=None, runner=wipe.run, allow_block_device: bool = True):
+                 temperature=None, runner=wipe.run, allow_block_device: bool = True, sys_block: str = "/sys/block",
+                 unlocker=None):
         self.state_dir, self.lab = state_dir, lab_serials
-        self.by_id_dir, self.dev_dir = by_id_dir, dev_dir
+        self.by_id_dir, self.dev_dir, self.sys_block, self.unlocker = by_id_dir, dev_dir, sys_block, unlocker
         self.temperature, self.runner, self.allow_block_device = temperature, runner, allow_block_device
         self.lock, self.jobs, self.controls = threading.Lock(), {}, {}
 
@@ -66,16 +67,25 @@ class Jobs:
         return out
 
     def _same_device(self, name: str, serial: str) -> bool:
-        """The serial is read again just before opening: a /dev/disk/by-id link naming it must point to this drive."""
+        """Re-checked just before opening, because /dev names can be reused after a drive is swapped:
+        an internal-drive /dev/disk/by-id link ending in exactly "_<serial>" must point to this device, and the device
+        must still be a fixed, non-USB drive (the scan's boot-stick and removable exclusion only ran at scan time)."""
         want = os.path.realpath(os.path.join(self.dev_dir, name))
-        tag = serial.replace(" ", "_")
+        tag = "_" + serial.replace(" ", "_")
         try:
             links = os.listdir(self.by_id_dir)
+            with open(os.path.join(self.sys_block, name, "removable")) as f:
+                removable = f.read().strip() != "0"
+            path = os.path.realpath(os.path.join(self.sys_block, name))
         except OSError:
             return False
-        return any(tag in link and os.path.realpath(os.path.join(self.by_id_dir, link)) == want for link in links)
+        if removable or "/usb" in path or "/mmc" in path:
+            return False
+        return any(link.startswith(("ata-", "nvme-")) and link.endswith(tag)
+                   and os.path.realpath(os.path.join(self.by_id_dir, link)) == want for link in links)
 
-    def start(self, drive: dict, standard: str, verify_pct: float, confirm: str, dry_run: bool = False) -> dict:
+    def start(self, drive: dict, standard: str, verify_pct: float, confirm: str, dry_run: bool = False,
+              serial_seen: str = None, remove_hidden: bool = True) -> dict:
         if not self.enabled:
             raise Refused("This stick cannot erase.")
         if standard not in STANDARDS:
@@ -90,6 +100,8 @@ class Jobs:
                     "standard": STANDARDS[standard][0], "steps": step_names(standard), "verify_pct": verify_pct}
         if confirm != "ERASE":
             raise Refused("Type ERASE to confirm.")
+        if serial_seen != serial:  # the drive behind this id is not the one shown in the confirmation window
+            raise Refused("The drive changed since the scan. Scan again.")
         if not self._same_device(name, serial):
             raise Refused("The drive changed since the scan. Scan again.")
         with self.lock:
@@ -103,10 +115,11 @@ class Jobs:
                    "result": None}
             self.jobs[job_id] = job
             self.controls[job_id] = wipe.Control()
-        threading.Thread(target=self._run, args=(job_id, standard, verify_pct), daemon=True).start()
+        threading.Thread(target=self._run, args=(job_id, standard, verify_pct, remove_hidden, drive.get("transport")),
+                         daemon=True).start()
         return dict(job)
 
-    def _run(self, job_id: str, standard: str, verify_pct: float):
+    def _run(self, job_id: str, standard: str, verify_pct: float, remove_hidden: bool = True, transport: str = None):
         job, control = self.jobs[job_id], self.controls[job_id]
 
         def progress(i, done, total):
@@ -116,6 +129,16 @@ class Jobs:
             os.makedirs(os.path.join(self.state_dir, "resume"), exist_ok=True)
         except OSError:
             pass  # read-only stick: wipe.run notes that resume is off
+        unlock_notes, unlock_log = [], []
+        if remove_hidden and self.unlocker:
+            job["state_text"] = "Checking for hidden areas. The screen may go black for a few seconds: do not touch."
+            try:
+                with self.lock:  # never put the laptop to sleep while another drive is being written
+                    others = any(j["state"] in ("running", "paused") and j["id"] != job_id for j in self.jobs.values())
+                unlock_notes = self.unlocker(job["name"], transport, unlock_log.append, may_sleep=not others)
+            except Exception as e:  # noqa: BLE001 - optional step: report and carry on with the wipe
+                unlock_notes = [f"Hidden-area check failed (optional step): {e}"[:300]]
+            job.pop("state_text", None)
         heat = wipe.Heat(lambda: self.temperature(job["name"])) if self.temperature else None
         try:
             result = self.runner(os.path.join(self.dev_dir, job["name"]), standard, verify_pct=verify_pct,
@@ -124,6 +147,8 @@ class Jobs:
         except Exception as e:  # noqa: BLE001 - never Erased; the reason is shown
             result = {"result": "Not erased", "reason": f"Engine error: {e}"[:300], "notes": []}
         result = {"drive": {k: job[k] for k in ("serial", "model", "name")}, **result}
+        result["notes"] = unlock_notes + (result.get("notes") or [])
+        result["steps"] = unlock_log + (result.get("steps") or [])
         try:
             os.makedirs(os.path.join(self.state_dir, "results"), exist_ok=True)
             with open(self._path("results", f"{_safe_name(job['serial'])}-{time.strftime('%Y%m%d-%H%M%S')}.json"), "w") as f:

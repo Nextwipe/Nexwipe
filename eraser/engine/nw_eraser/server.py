@@ -117,7 +117,7 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, job
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 req = json.loads(self.rfile.read(n)) if 0 < n <= 4096 else None
-            except ValueError:
+            except (ValueError, RecursionError):
                 req = None
             if not isinstance(req, dict):
                 return self._json(400, {"error": "Bad request."})
@@ -130,8 +130,12 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, job
                     drive = next((d for d in rep.get("drives", []) if d.get("id") == req.get("drive")), None)
                     if not drive:
                         raise Refused("Drive not found. Scan again.")
+                    if drive.get("serial") and sum(d.get("serial") == drive["serial"] for d in rep["drives"]) > 1:
+                        raise Refused("Two drives report the same serial number, so they cannot be told apart.")
                     return self._json(200, jobs.start(drive, req.get("standard"), req.get("verify_pct"),
-                                                      req.get("confirm"), bool(req.get("dry_run"))))
+                                                      req.get("confirm"), bool(req.get("dry_run")),
+                                                      serial_seen=req.get("serial"),
+                                                      remove_hidden=req.get("remove_hidden", True) is not False))
                 parts = path.split("/")  # /api/jobs/<id>/<action>
                 if len(parts) == 5 and parts[:3] == ["", "api", "jobs"]:
                     return self._json(200, jobs.act(parts[3], parts[4]))

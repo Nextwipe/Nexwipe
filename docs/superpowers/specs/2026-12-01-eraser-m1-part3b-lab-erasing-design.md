@@ -45,3 +45,16 @@ Dry run (rule 6): the same request with `dry_run: true` returns the exact step l
 
 ## Not in 3b
 Report file format and signing (part 5), firmware commands (part 4), unlocking (part 2), app approval (milestone 2).
+
+## Added after review (2026-12-01)
+- Re-check at start: an `ata-`/`nvme-` by-id link must end in exactly `_<serial>` and point to the device, the device
+  must not be removable, USB or MMC, the page must send the serial it showed, and duplicate serials are refused.
+  Block devices are opened with `O_EXCL`. Lab image downloads are a separate CI artifact.
+
+## Part 2 (unlocking) on the lab image
+`nw_erase/unlock.py`, run by the job before overwriting when "remove hidden areas" is on (default): SATA only; freeze
+lock → one shared `rtcwake -m mem -s 5` per start-up (never while another drive is being written); HPA first
+(`hdparm -Np<native>`), then DCO (`hdparm --yes-i-know-what-i-am-doing --dco-restore`), because hdparm refuses DCO
+restore while an HPA limit is set; then `/sys/class/block/<sd>/device/rescan` so the wipe covers the new size. Every
+command is shape-checked and logged into the result. Failure = optional-step note (plan 07 §7.2 #7, plan 11 R4).
+Lab image drop-in sets `ProtectKernelTunables=no` (rtcwake and rescan write to /sys).

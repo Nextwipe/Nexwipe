@@ -86,7 +86,7 @@ if [[ "$VARIANT" == "lab" ]]; then
   # Progress files (resume) and results are kept on the stick's own NW-ERASER section, so it is mounted writable.
   sed -i 's/^Options=ro,noload,/Options=rw,/' "$ROOT/etc/systemd/system/var-lib-nweraser.mount"
   mkdir -p "$ROOT/etc/systemd/system/nw-engine.service.d"
-  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\n[Service]\nReadWritePaths=/var/lib/nweraser\n' \
+  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\n[Service]\nReadWritePaths=-/var/lib/nweraser\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
     > "$ROOT/etc/systemd/system/nw-engine.service.d/lab.conf"
 fi
 echo "NW_ERASER_IMAGE=${VERSION}-${VARIANT} SNAPSHOT=${SNAPSHOT}" > "$ROOT/etc/nw-eraser/image-release"

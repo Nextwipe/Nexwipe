@@ -17,9 +17,19 @@ def _lab_jobs():
     def temperature(name):
         return ((ata.smart_extras(name, allowlist.run) or {}).get("value") or {}).get("temperature_c")
 
+    from nw_erase import unlock
+    from .vendored import discovery
+    sleep_wake = unlock.SleepWake()  # one sleep-wake per start-up, shared by all drives
+
+    def unlocker(name, transport, log, may_sleep=True):
+        s = discovery.Sys("/", lambda argv: allowlist.run(argv)[0])
+        skip = lambda: ["Sleep-wake skipped because another drive is being erased; erase this drive on its own "  # noqa: E731
+                        "to remove its freeze lock."]
+        return unlock.unlock(name, transport, s, sleep_wake=sleep_wake if may_sleep else skip, log=log)
+
     lab = jobs.read_lab_list(os.environ.get("NW_LAB_LIST", "/etc/nw-eraser/lab-serials.txt"))
     print(f"nw-eraser lab stick: {len(lab)} test drive(s) may be erased", file=sys.stderr, flush=True)
-    return jobs.Jobs(os.environ.get("NW_STATE", "/var/lib/nweraser"), lab, temperature=temperature)
+    return jobs.Jobs(os.environ.get("NW_STATE", "/var/lib/nweraser"), lab, temperature=temperature, unlocker=unlocker)
 
 
 def main(argv: list) -> int:

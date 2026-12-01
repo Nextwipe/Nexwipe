@@ -16,8 +16,12 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   graphical page and lists its drive with health and warnings; no erasing. The stick now recognises itself after start-up
   (Dell run 4, 2026-12-01). Evidence: [`eraser/tests/lab/2026-11-30-dell-inspiron-3585.md`](../../../../eraser/tests/lab/2026-11-30-dell-inspiron-3585.md).
   Owner decision 2026-11-30: start-up tests run on the Dell, not on virtual laptops on the owner's Mac.
-- **Part 2 (unlocking) paused** (2026-12-01): freeze lock and HPA/DCO exist only on SATA drives and no SATA laptop is
-  available. Resumes when one turns up; the Dell (NVMe) cannot test it.
+- **Part 2 (unlocking) built, not yet tested on hardware** (2026-12-01, owner: "do complete 2, will test it anyhow"):
+  `eraser/engine/nw_erase/unlock.py` — on the lab image, before a wipe: freeze lock removed by one ~5 s sleep-wake per
+  start-up (`rtcwake -m mem`, warns when the laptop only has s2idle; skipped while another drive is being written),
+  then HPA (`hdparm -Np<native>`) and DCO (`--dco-restore`, after HPA) removed and the drive size rescanned. Optional
+  step: failure leaves a "data may remain" note. Refused through USB adapters. **Needs a SATA laptop with a DISPOSABLE
+  drive to test**; the Dell (NVMe) cannot.
 - **Part 3 started** (branch `eraser-m1-boot-detect`): overwrite engine `eraser/engine/nw_erase/` — 17 overwrite-only
   standards, bad-sector halving with 3 tries, error limit, NIST-sampling verification, Erased/Not erased rules. Tested on
   virtual disks and in CI on real Linux disks with kernel-made bad sectors. **Not on the stick** (erasing still off).
@@ -33,7 +37,7 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 | Part | What | Needs real laptop? |
 |---|---|---|
 | 1 | Eraser stick boots, graphical screen lists all drives + warnings (no erasing) — **done 2026-11-30** | Tested on the Dell Inspiron 3585 |
-| 2 | Unlocking: freeze-lock sleep/wake, HPA/DCO removal — **paused, needs a SATA laptop** | Yes (freeze lock only happens on real laptops) |
+| 2 | Unlocking: freeze-lock sleep/wake, HPA/DCO removal — **built 2026-12-01, needs a SATA laptop to test** | Yes (freeze lock only happens on real laptops) |
 | 3 | Overwrite engine + NIST Clear + verification + result rules, on virtual disks first — **engine core done 2026-12-01** | Virtual first, then a DISPOSABLE drive |
 | 4 | Firmware commands (ATA Secure Erase/Sanitize, NVMe Format/Sanitize) + NIST Purge + NexWipe SSD method | Yes, DISPOSABLE drives |
 | 5 | Report saved to the stick + independent marker test | Yes |

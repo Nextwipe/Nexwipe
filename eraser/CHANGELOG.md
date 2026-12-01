@@ -9,6 +9,14 @@ erase. A separate **lab stick** can now erase from the laptop screen, but only t
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-01
+- Unlocking for SATA drives (built, **not yet tested on a real SATA laptop**): before wiping, the lab stick finds hidden
+  areas (HPA, DCO) and removes them so the whole drive gets wiped; if the laptop has "frozen" the drive, it first puts
+  the laptop to sleep for about 5 seconds and wakes it (the screen goes black briefly). If unlocking fails the wipe
+  still runs and the result says data may remain in the hidden area. Not done through USB adapters.
+- Safety fixes from an independent review of the lab stick: the drive is re-identified by its exact serial number just
+  before wiping (a different drive in the same slot is refused), USB/removable devices are refused again at start,
+  two drives with the same serial are refused, the drive is opened exclusively, and the lab image download has its
+  own name so it cannot be confused with the normal one.
 - New lab stick (built only on request): erase from the laptop screen — choose a standard, see every step, type ERASE
   to confirm, watch progress, pause, resume or cancel (cancel = "Not erased"), see Erased / Not erased. It erases only
   drives on its test list, re-checks the drive's serial just before starting, and never offers the stick itself or
