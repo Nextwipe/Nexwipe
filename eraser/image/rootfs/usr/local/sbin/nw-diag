@@ -17,10 +17,11 @@ F="$M/nexwipe-log-$(date +%Y%m%d-%H%M%S).txt"
            "systemctl --failed --no-pager" \
            "systemctl status nw-engine nw-screen nw-text var-lib-nweraser.mount run-nwstick.mount --no-pager -l" \
            "findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS" "lsblk -o NAME,SIZE,RO,TYPE,PARTUUID,MOUNTPOINTS" \
-           "systemctl cat nw-engine.service var-lib-nweraser.mount" "dmesg" \
+           "systemctl cat nw-engine.service var-lib-nweraser.mount" "ls -laR /var/lib/nweraser" "dmesg" \
            "journalctl -b --no-pager -o short-monotonic"; do
     echo "===== $c"; $c 2>&1
   done
+  for r in /var/lib/nweraser/results/*.json; do [ -e "$r" ] && { echo "===== $r"; cat "$r"; echo; }; done
   echo "===== PCI devices (vendor device class driver)"
   for d in /sys/bus/pci/devices/*; do
     echo "${d##*/} $(cat "$d/vendor" "$d/device" "$d/class" | tr '\n' ' ')$(basename "$(readlink "$d/driver")" 2>/dev/null)"

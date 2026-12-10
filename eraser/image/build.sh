@@ -87,7 +87,7 @@ if [[ "$VARIANT" == "lab" ]]; then
   sed -i 's/^Options=ro,noload,/Options=rw,/' "$ROOT/etc/systemd/system/var-lib-nweraser.mount"
   mkdir -p "$ROOT/etc/systemd/system/nw-engine.service.d"
   # The stick's visible NEXWIPE section, read-only, for nexwipe-lab-serials.txt (the owner adds test serials there).
-  printf '[Unit]\nDescription=NexWipe LAB stick NEXWIPE section, read-only (test-drive list)\nDefaultDependencies=no\n[Mount]\nWhat=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1\nWhere=/run/nwstick\nType=vfat\nOptions=ro,nosuid,nodev,noexec,noatime,nofail,umask=0222,x-systemd.device-timeout=10s\n' \
+  printf '[Unit]\nDescription=NexWipe LAB stick NEXWIPE section, read-only (test-drive list)\nDefaultDependencies=no\n[Mount]\nWhat=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1\nWhere=/run/nwstick\nType=vfat\nOptions=ro,nosuid,nodev,noexec,noatime,nofail,umask=0222,x-systemd.device-timeout=30s\n' \
     > "$ROOT/etc/systemd/system/run-nwstick.mount"
   printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\nAfter=run-nwstick.mount\nWants=run-nwstick.mount\n[Service]\nReadWritePaths=-/var/lib/nweraser\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
     > "$ROOT/etc/systemd/system/nw-engine.service.d/lab.conf"

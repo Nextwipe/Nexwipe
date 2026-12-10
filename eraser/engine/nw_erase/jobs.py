@@ -47,6 +47,22 @@ def writable(folder: str) -> str:
         return f"NOT writable ({e.strerror}); mount as this program sees it: {seen or 'not mounted'}"
 
 
+def nvme_pause_at(name: str, identify=None):
+    """Pause limit for an NVMe drive: just under its own warning temperature (WCTEMP, Identify Controller bytes
+    266-267, kelvin), so long wipes don't stop for heat the drive itself considers normal. None = keep the default."""
+    m = re.fullmatch(r"(nvme\d+)n\d+", name)
+    if not m:
+        return None
+    try:
+        if identify is None:
+            from nw_eraser.vendored.capabilities import _identify_controller_ioctl as identify
+        idc = identify(f"/dev/{m.group(1)}")
+        warn = int.from_bytes(idc[266:268], "little") - 273
+    except (OSError, ValueError, ImportError):
+        return None
+    return warn - 3 if 60 <= warn <= 90 else None  # 0 = not reported; outside 60-90 °C = implausible, keep default
+
+
 def _safe_name(serial: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", serial)
 
@@ -54,11 +70,16 @@ def _safe_name(serial: str) -> str:
 class Jobs:
     def __init__(self, state_dir: str, lab_serials: set, by_id_dir: str = "/dev/disk/by-id", dev_dir: str = "/dev",
                  temperature=None, runner=wipe.run, allow_block_device: bool = True, sys_block: str = "/sys/block",
-                 unlocker=None):
-        self.state_dir, self.lab = state_dir, lab_serials
+                 unlocker=None, heat_limit=None):
+        # lab_serials: a set, or a function returning one (the stick re-reads its list, so a late stick is picked up)
+        self.state_dir, self._lab, self.heat_limit = state_dir, lab_serials, heat_limit
         self.by_id_dir, self.dev_dir, self.sys_block, self.unlocker = by_id_dir, dev_dir, sys_block, unlocker
         self.temperature, self.runner, self.allow_block_device = temperature, runner, allow_block_device
         self.lock, self.jobs, self.controls = threading.Lock(), {}, {}
+
+    @property
+    def lab(self) -> set:
+        return set(self._lab()) if callable(self._lab) else self._lab
 
     @property
     def enabled(self) -> bool:
@@ -70,7 +91,8 @@ class Jobs:
     def options(self) -> dict:
         with self.lock:
             jobs = [dict(j) for j in self.jobs.values()]
-        return {"enabled": self.enabled, "lab_serials": sorted(self.lab), "default_standard": DEFAULT_STANDARD, "default_verify_pct": DEFAULT_VERIFY_PCT,
+        lab = self.lab
+        return {"enabled": bool(lab), "lab_image": True, "lab_serials": sorted(lab), "default_standard": DEFAULT_STANDARD, "default_verify_pct": DEFAULT_VERIFY_PCT,
                 "standards": [{"key": k, "name": n, "steps": step_names(k), "resumable": k in RESUMABLE}
                               for k, (n, _) in STANDARDS.items()],
                 "jobs": jobs, "interrupted": self.interrupted()}
@@ -160,7 +182,9 @@ class Jobs:
             except Exception as e:  # noqa: BLE001 - optional step: report and carry on with the wipe
                 unlock_notes = [f"Hidden-area check failed (optional step): {e}"[:300]]
             job.pop("state_text", None)
-        heat = wipe.Heat(lambda: self.temperature(job["name"])) if self.temperature else None
+        limit = self.heat_limit(job["name"]) if self.heat_limit else None
+        heat = None if not self.temperature else wipe.Heat(lambda: self.temperature(job["name"]), **(
+            {"pause_at": limit, "resume_at": limit - 10} if limit else {}))
         try:
             result = self.runner(os.path.join(self.dev_dir, job["name"]), standard, verify_pct=verify_pct,
                                  allow_block_device=self.allow_block_device, progress=progress, heat=heat,

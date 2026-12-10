@@ -38,3 +38,10 @@ disposable (OEM key in firmware, owner reinstalls later).
   folder was already unwritable when the job began (progress folder not made). Not reproduced by a plain boot.
 - Next build shows, in the wipe's notes, how the folder looks at the moment saving fails (mount options as the engine
   sees them: an "ro" in the filesystem's own options means Linux switched the stick read-only after an error).
+
+## Run 2 wipe (image 714115e)
+- First start: "preview · no erasing" (list not read) although the file on the stick was correct; a restart fixed it.
+- Wipe: HMG IS5 Lower, 1% check: **Erased**, paused 15.0 min for heat, **no save errors** (progress + result saved).
+- Likely common cause of both start-up problems: the stick's sections not mounted in time (10 s device wait,
+  mounted once). Fix in next build: 30 s wait, list re-read on every request, "LAB BUILD · test list empty" banner,
+  NVMe pause limit = drive's WCTEMP − 3 °C, diagnostic log lists saved results.

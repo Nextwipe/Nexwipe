@@ -135,10 +135,14 @@ function alertLine(driveId, text) {
 }
 
 function renderErase() {
-  document.body.classList.toggle("lab", !!erase.enabled);
+  document.body.classList.toggle("lab", !!erase.lab_image);
   if (erase.enabled) {
     $("badge").textContent = "LAB BUILD · erases only listed test drives";
     $("banner").textContent = "Lab stick: it can erase only the test drives on its list. Never use it on a customer's laptop.";
+  } else if (erase.lab_image) {
+    $("badge").textContent = "LAB BUILD · test list empty";
+    $("banner").textContent = "Lab stick: its list of test drives is empty or could not be read, so it erases nothing. "
+      + "Add the drive's serial to nexwipe-lab-serials.txt on the stick, or restart the laptop.";
   }
   for (const d of Object.values(drivesById)) {
     const area = $(`ea-${d.id}`);
@@ -207,4 +211,4 @@ async function loadErase() {
 
 $("rescan").addEventListener("click", () => poll(true));
 poll(false);
-loadErase().then(() => { if (erase.enabled) setInterval(loadErase, 1500); });
+loadErase().then(() => { if (erase.lab_image) setInterval(loadErase, 1500); });

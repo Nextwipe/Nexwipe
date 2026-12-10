@@ -256,5 +256,41 @@ class Writable(unittest.TestCase):
             self.assertTrue(J.writable(os.path.join(d, "missing")).startswith("NOT writable"))
 
 
+class LateStick(Lab):
+    def test_list_read_again_when_the_stick_appears_late(self):
+        found = set()
+        jobs = J.Jobs(self.state, lambda: set(found),
+                                                        by_id_dir=os.path.join(self.tmp.name, "by-id"),
+                                                        dev_dir=os.path.join(self.tmp.name, "dev"),
+                                                        sys_block=os.path.join(self.tmp.name, "sys"))
+        self.assertFalse(jobs.options()["enabled"])
+        self.assertTrue(jobs.options()["lab_image"])  # screen shows "LAB BUILD · test list empty"
+        found.add("LAB123")
+        self.assertTrue(jobs.options()["enabled"])
+
+    def test_drive_warning_temperature_sets_the_pause_limit(self):
+        jobs = self.jobs(temperature=lambda name: 70, heat_limit=lambda name: 80)  # 70 °C: below this drive's limit
+        done = self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 100, "ERASE", serial_seen="LAB123")["id"])
+        self.assertEqual(done["result"]["result"], "Erased")
+        self.assertFalse(any("cool down" in n for n in done["result"]["notes"]))
+
+
+class NvmePauseAt(unittest.TestCase):
+    def idc(self, kelvin):
+        b = bytearray(4096)
+        b[266:268] = kelvin.to_bytes(2, "little")
+        return lambda dev: bytes(b)
+
+    def test_limits(self):
+        self.assertEqual(J.nvme_pause_at("nvme0n1", self.idc(273 + 80)), 77)
+        self.assertIsNone(J.nvme_pause_at("nvme0n1", self.idc(0)))          # not reported
+        self.assertIsNone(J.nvme_pause_at("nvme0n1", self.idc(273 + 120)))  # implausible
+        self.assertIsNone(J.nvme_pause_at("sda", self.idc(273 + 80)))       # not NVMe
+
+        def broken(dev):
+            raise OSError(5, "I/O error")
+        self.assertIsNone(J.nvme_pause_at("nvme0n1", broken))
+
+
 if __name__ == "__main__":
     unittest.main()

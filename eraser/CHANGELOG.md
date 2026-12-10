@@ -9,6 +9,13 @@ erase. A separate **lab stick** can now erase from the laptop screen, but only t
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-10
+- **Second real wipe on the Dell: Erased, and the result and progress were saved to the stick this time.**
+- Lab stick start-up made more reliable: it waits longer for its own stick at start-up and keeps re-reading the test
+  list, so a slow start no longer leaves it unable to erase (once it needed a restart). When the list is empty or
+  unreadable it now says so ("LAB BUILD · test list empty") instead of looking like the normal stick.
+- Heat pause for NVMe drives now uses the drive's own warning temperature (just under it) instead of a fixed 65 °C,
+  so wipes no longer stop for heat the drive itself considers normal (the Dell's drive paused 15–19 minutes per wipe).
+- The diagnostic log now also lists the results saved on the stick.
 - **First real wipe on the Dell Inspiron 3585 test laptop (128 GB NVMe SSD): Erased.** HMG IS5 Lower with the whole
   drive read back afterwards. The drive got hot, so the wipe paused itself for 19 minutes and then finished.
 - Found in that test, being fixed: the lab stick could not save its progress (for resuming after a power cut) or
