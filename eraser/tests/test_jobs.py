@@ -237,5 +237,13 @@ class LabList(unittest.TestCase):
             self.assertEqual(read_lab_list(a, b), {"AAA"})  # unreadable file adds nothing
 
 
+class Writable(unittest.TestCase):
+    def test_reports_writable_and_why_not(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(J.writable(d), "writable")
+            self.assertEqual(os.listdir(d), [])  # test file removed
+            self.assertTrue(J.writable(os.path.join(d, "missing")).startswith("NOT writable"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -31,7 +31,9 @@ def _lab_jobs():
     lab = jobs.read_lab_list(os.environ.get("NW_LAB_LIST", "/etc/nw-eraser/lab-serials.txt"),
                              os.environ.get("NW_STICK_LAB_LIST", "/run/nwstick/nexwipe-lab-serials.txt"))
     print(f"nw-eraser lab stick: {len(lab)} test drive(s) may be erased", file=sys.stderr, flush=True)
-    return jobs.Jobs(os.environ.get("NW_STATE", "/var/lib/nweraser"), lab, temperature=temperature, unlocker=unlocker)
+    state = os.environ.get("NW_STATE", "/var/lib/nweraser")
+    print(f"nw-eraser lab stick: results folder {state}: {jobs.writable(state)}", file=sys.stderr, flush=True)
+    return jobs.Jobs(state, lab, temperature=temperature, unlocker=unlocker)
 
 
 def main(argv: list) -> int:

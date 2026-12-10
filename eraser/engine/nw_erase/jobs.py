@@ -30,6 +30,23 @@ def read_lab_list(*paths: str) -> set:
     return serials
 
 
+def writable(folder: str) -> str:
+    """Start-up check for the diagnostic log: can this program (inside its systemd sandbox) save results there?"""
+    test = os.path.join(folder, ".nw-write-test")
+    try:
+        with open(test, "w") as f:
+            f.write("ok")
+        os.remove(test)
+        return "writable"
+    except OSError as e:
+        try:
+            with open("/proc/self/mountinfo") as f:
+                seen = [line.strip() for line in f if f" {folder} " in line]
+        except OSError:
+            seen = []
+        return f"NOT writable ({e.strerror}); mount as this program sees it: {seen or 'not mounted'}"
+
+
 def _safe_name(serial: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", serial)
 
