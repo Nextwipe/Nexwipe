@@ -9,6 +9,11 @@ erase. A separate **lab stick** can now erase from the laptop screen, but only t
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-10
+- **First real wipe on the Dell Inspiron 3585 test laptop (128 GB NVMe SSD): Erased.** HMG IS5 Lower with the whole
+  drive read back afterwards. The drive got hot, so the wipe paused itself for 19 minutes and then finished.
+- Found in that test, being fixed: the lab stick could not save its progress (for resuming after a power cut) or
+  its result to the stick. The wipe itself was not affected.
+- Fixed: on the lab stick the "save diagnostic log" option said the log was saved when it was not.
 - Lab stick: the list of test drives it may erase is now a text file on the stick itself
   (`nexwipe-lab-serials.txt`, visible on a Mac or Windows PC). The technician adds a drive's serial there; serial
   numbers are never stored in the code. The stick only reads this file, it never changes it.
