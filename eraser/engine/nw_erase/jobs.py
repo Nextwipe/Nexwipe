@@ -146,11 +146,11 @@ class Jobs:
         def progress(i, done, total):
             job.update(step=i, done_bytes=done, total_bytes=total or job["total_bytes"])
 
+        unlock_notes, unlock_log = [], []
         try:
             os.makedirs(os.path.join(self.state_dir, "resume"), exist_ok=True)
-        except OSError:
-            pass  # read-only stick: wipe.run notes that resume is off
-        unlock_notes, unlock_log = [], []
+        except OSError as e:  # wipe.run also notes that resume is off
+            unlock_notes.append(f"Progress folder could not be made ({e.strerror}): {writable(self.state_dir)}"[:600])
         if remove_hidden and self.unlocker:
             job["state_text"] = "Checking for hidden areas. The screen may go black for a few seconds: do not touch."
             try:
@@ -177,7 +177,8 @@ class Jobs:
                 f.flush()
                 os.fsync(f.fileno())
         except OSError as e:
-            result.setdefault("notes", []).append(f"Result could not be saved to the stick ({e.strerror})")
+            result.setdefault("notes", []).append(
+                f"Result could not be saved to the stick ({e.strerror}): {writable(self.state_dir)}"[:600])
         with self.lock:
             job.update(state="done", result={k: result.get(k) for k in ("result", "reason", "notes", "steps")})
 

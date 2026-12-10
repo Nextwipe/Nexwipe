@@ -24,3 +24,17 @@ disposable (OEM key in firmware, owner reinstalls later).
 - Why NW-ERASER is read-only on the lab stick — read the next diagnostic log.
 - 65 °C pause limit may be too cautious for NVMe (they run hotter); consider the drive's own warning temperature.
 - Show "LAB · list empty" when the lab stick's list is empty.
+
+## Diagnostic log (image 66e3360, boot with "save diagnostic log")
+- The log was saved this time (the nw-diag fix works).
+- NW-ERASER is mounted rw for the system (`findmnt`: ext4 rw; kernel "mounted filesystem … r/w"), the stick is not
+  write-protected (`lsblk` RO 0), and the lab drop-in (ReadWritePaths=-/var/lib/nweraser) is loaded.
+- So the "Read-only file system" error happens inside nw-engine's systemd sandbox (ProtectSystem=strict), not on the
+  stick. 978c892 adds a start-up line "results folder …: writable / NOT writable (reason; mount as the engine sees it)"
+  to find out exactly why.
+
+## Diagnostic log 2 (image 978c892, empty list, no wipe)
+- Start-up check: "results folder /var/lib/nweraser: writable". So the sandbox is fine at start; on the first wipe the
+  folder was already unwritable when the job began (progress folder not made). Not reproduced by a plain boot.
+- Next build shows, in the wipe's notes, how the folder looks at the moment saving fails (mount options as the engine
+  sees them: an "ro" in the filesystem's own options means Linux switched the stick read-only after an error).

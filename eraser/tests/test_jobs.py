@@ -112,6 +112,17 @@ class Runs(Lab):
             self.assertEqual(json.load(f)["drive"]["serial"], "LAB123")
         self.assertEqual(os.listdir(os.path.join(self.state, "resume")), [])
 
+    def test_unsaveable_stick_still_erases_and_says_why(self):
+        os.rmdir(self.state)
+        open(self.state, "w").close()  # results folder cannot be made
+        jobs = self.jobs()
+        done = self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 100, "ERASE", serial_seen="LAB123")["id"])
+        self.assertEqual(done["result"]["result"], "Erased")
+        notes = " ".join(done["result"]["notes"])
+        self.assertIn("Progress folder could not be made", notes)
+        self.assertIn("Result could not be saved to the stick", notes)
+        self.assertIn("NOT writable", notes)
+
     def test_pause_then_cancel_is_not_erased(self):
         gate = threading.Event()
         jobs = self.jobs(runner=lambda *a, **k: (gate.wait(5), wipe.run(*a, **k))[1])
