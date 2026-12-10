@@ -62,6 +62,9 @@ class VerifyImageTest(unittest.TestCase):
         self.assertIn('verify-image.sh" "$ROOT" "$VARIANT"', b)
         self.assertIn("ReadWritePaths=-/var/lib/nweraser", b)    # engine still starts if the stick section is late
         self.assertIn("ProtectKernelTunables=no", b)              # rtcwake + size rescan write to /sys (lab only)
+        self.assertIn("What=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1", b)  # this stick only
+        self.assertIn("Options=ro,", b)                           # the stick's NEXWIPE section is never written
+        self.assertIn('"$ROOT/etc/systemd/system/run-nwstick.mount"', b.split('if [[ "$VARIANT" == "lab" ]]')[0])
         self.assertEqual([l for l in read("lab-serials.txt").splitlines() if l.strip() and not l.startswith("#")], [])
 
     def test_verify_catches_erase_string(self):

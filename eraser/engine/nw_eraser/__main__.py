@@ -27,7 +27,9 @@ def _lab_jobs():
                         "to remove its freeze lock."]
         return unlock.unlock(name, transport, s, sleep_wake=sleep_wake if may_sleep else skip, log=log)
 
-    lab = jobs.read_lab_list(os.environ.get("NW_LAB_LIST", "/etc/nw-eraser/lab-serials.txt"))
+    # Built-in list, plus the file the owner edits on the stick's visible NEXWIPE section (serials never go to git).
+    lab = jobs.read_lab_list(os.environ.get("NW_LAB_LIST", "/etc/nw-eraser/lab-serials.txt"),
+                             os.environ.get("NW_STICK_LAB_LIST", "/run/nwstick/nexwipe-lab-serials.txt"))
     print(f"nw-eraser lab stick: {len(lab)} test drive(s) may be erased", file=sys.stderr, flush=True)
     return jobs.Jobs(os.environ.get("NW_STATE", "/var/lib/nweraser"), lab, temperature=temperature, unlocker=unlocker)
 

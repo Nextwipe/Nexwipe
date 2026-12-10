@@ -18,12 +18,16 @@ class Refused(Exception):
     """A wipe request that fails a safety check; the message is shown on the screen."""
 
 
-def read_lab_list(path: str) -> set:
-    try:
-        with open(path) as f:
-            return {s.strip() for s in f if s.strip() and not s.startswith("#")}
-    except OSError:
-        return set()
+def read_lab_list(*paths: str) -> set:
+    """Serials from every readable list; utf-8-sig and strip() accept files saved on Windows/Mac (BOM, CRLF)."""
+    serials = set()
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                serials |= {s.strip() for s in f if s.strip() and not s.lstrip().startswith("#")}
+        except (OSError, UnicodeDecodeError):
+            pass
+    return serials
 
 
 def _safe_name(serial: str) -> str:

@@ -77,7 +77,7 @@ find "$ROOT/opt/nw-eraser" -name '__pycache__' -prune -exec rm -rf {} +
 cp -r "$HERE/rootfs/." "$ROOT/"
 mkdir -p "$ROOT/etc/nw-eraser"
 # Lab-only files are removed first, so an image built after a lab image in the same rootfs never keeps them.
-rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt" "$ROOT/etc/systemd/system/nw-engine.service.d"
+rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt" "$ROOT/etc/systemd/system/nw-engine.service.d" "$ROOT/etc/systemd/system/run-nwstick.mount"
 if [[ "$VARIANT" == "lab" ]]; then
   log "LAB image: adding the erase engine; it erases only drives in lab-serials.txt"
   cp -r "$ENGINE_SRC/nw_erase" "$ROOT/opt/nw-eraser/"
@@ -86,7 +86,10 @@ if [[ "$VARIANT" == "lab" ]]; then
   # Progress files (resume) and results are kept on the stick's own NW-ERASER section, so it is mounted writable.
   sed -i 's/^Options=ro,noload,/Options=rw,/' "$ROOT/etc/systemd/system/var-lib-nweraser.mount"
   mkdir -p "$ROOT/etc/systemd/system/nw-engine.service.d"
-  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\n[Service]\nReadWritePaths=-/var/lib/nweraser\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
+  # The stick's visible NEXWIPE section, read-only, for nexwipe-lab-serials.txt (the owner adds test serials there).
+  printf '[Unit]\nDescription=NexWipe LAB stick NEXWIPE section, read-only (test-drive list)\nDefaultDependencies=no\n[Mount]\nWhat=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1\nWhere=/run/nwstick\nType=vfat\nOptions=ro,nosuid,nodev,noexec,noatime,nofail,umask=0222,x-systemd.device-timeout=10s\n' \
+    > "$ROOT/etc/systemd/system/run-nwstick.mount"
+  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\nAfter=run-nwstick.mount\nWants=run-nwstick.mount\n[Service]\nReadWritePaths=-/var/lib/nweraser\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
     > "$ROOT/etc/systemd/system/nw-engine.service.d/lab.conf"
 fi
 echo "NW_ERASER_IMAGE=${VERSION}-${VARIANT} SNAPSHOT=${SNAPSHOT}" > "$ROOT/etc/nw-eraser/image-release"
@@ -123,7 +126,11 @@ for d in EFI/BOOT EFI/debian boot/grub; do sed "s#@EXTRA@#${EXTRA}#" "$HERE/grub
 mkdir -p "$STAGE/.disk"; : > "$STAGE/.disk/nexwipe-eraser"   # grub.cfg finds the stick by this file
 if [[ "$VARIANT" == "lab" ]]; then INFO="LAB image: erases only drives listed in lab-serials.txt"; else INFO="detection only, no erasing"; fi
 echo "NexWipe Eraser preview ${VERSION}-${VARIANT} (${INFO})" > "$STAGE/.disk/info"
-( cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS )
+if [[ "$VARIANT" == "lab" ]]; then
+  printf '%s\r\n' "# NexWipe LAB stick: serial numbers of DISPOSABLE test drives it may erase, one per line." \
+    "# Lines starting with # are ignored. Empty list = this stick erases nothing." > "$STAGE/nexwipe-lab-serials.txt"
+fi
+( cd "$STAGE" && find . -type f ! -name SHA256SUMS ! -name nexwipe-lab-serials.txt -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS )
 
 log "Assembling GPT disk image"
 rm -f "$IMG" "$OUT/esp.fat" "$OUT/state.ext4"

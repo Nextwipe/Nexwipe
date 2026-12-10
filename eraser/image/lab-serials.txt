@@ -1,3 +1,4 @@
 # NexWipe Eraser LAB image only: serial numbers of DISPOSABLE test drives it may erase, one per line.
 # The normal image never reads this file and cannot erase. Empty list = the lab image erases nothing.
 # Add a drive only after checking it holds nothing anyone needs (see docs/plans/blancco-replica/before-we-start/test-lab.md).
+# Normally leave this empty: put test serials in nexwipe-lab-serials.txt on the flashed stick (this repo is public).

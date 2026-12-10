@@ -225,5 +225,17 @@ class LabServer(Lab):
         self.assertEqual(post("/api/jobs/j1/cancel", {}), (400, {"error": "No such running job."}))
 
 
+class LabList(unittest.TestCase):
+    def test_two_files_windows_line_ends_and_comments(self):
+        from nw_erase.jobs import read_lab_list
+        with tempfile.TemporaryDirectory() as d:
+            a, b = os.path.join(d, "a"), os.path.join(d, "b")
+            open(a, "w").write("# built in\nAAA\n")
+            open(b, "wb").write(b"\xef\xbb\xbf# on the stick\r\n  BBB  \r\n\r\n  # indented comment\r\n")
+            self.assertEqual(read_lab_list(a, b, os.path.join(d, "missing")), {"AAA", "BBB"})
+            open(b, "wb").write(b"\xff\xfe junk")
+            self.assertEqual(read_lab_list(a, b), {"AAA"})  # unreadable file adds nothing
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,11 @@ erase. A separate **lab stick** can now erase from the laptop screen, but only t
 (the list starts empty). It still needs its first real-drive test on a spare drive. The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
+## 2026-12-10
+- Lab stick: the list of test drives it may erase is now a text file on the stick itself
+  (`nexwipe-lab-serials.txt`, visible on a Mac or Windows PC). The technician adds a drive's serial there; serial
+  numbers are never stored in the code. The stick only reads this file, it never changes it.
+
 ## 2026-12-01
 - Unlocking for SATA drives (built, **not yet tested on a real SATA laptop**): before wiping, the lab stick finds hidden
   areas (HPA, DCO) and removes them so the whole drive gets wiped; if the laptop has "frozen" the drive, it first puts
