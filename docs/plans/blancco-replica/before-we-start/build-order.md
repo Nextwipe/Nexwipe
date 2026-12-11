@@ -17,7 +17,11 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Test serials now go in `nexwipe-lab-serials.txt` on the flashed stick (never in git; repo is public).
 - Lab build `23c68dc` (slow-start fixes, "test list empty" label, NVMe heat limit from WCTEMP) confirmed by a third
   wipe on 2026-12-11: **Erased**, result saved, heat pause 1 min (was 15–19). **Part 3 closed.** Branch `eraser-m1-boot-detect`, not on `main` yet.
-- **Next: part 4** (firmware erase commands) in a new session. Part 2 still waits for a SATA laptop.
+- **Part 4 started** (2026-12-11): design written, awaiting owner OK —
+  [`2026-12-11-eraser-m1-part4-firmware-erase-design.md`](../../../superpowers/specs/2026-12-11-eraser-m1-part4-firmware-erase-design.md).
+  Part 2 still waits for a SATA laptop.
+- **To do — merge:** branch `eraser-m1-boot-detect` holds parts 2–4 work and is **not on `main`** (17 commits ahead on
+  2026-12-11; no migration, no Lovable step). Merge with `git push origin eraser-m1-boot-detect:main` once the owner OKs it.
 
 ## Where we were (2026-12-01)
 - All owner decisions made ([owner-decisions.md](owner-decisions.md)); AGENTS.md eraser rule applied.
