@@ -10,7 +10,16 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 - Test lab collected and labelled ([test-lab.md](test-lab.md)).
 - Safety rules agreed and the AGENTS.md change approved ([safety-rules.md](safety-rules.md), plan step 18).
 
-## Where we are (2026-12-01)
+## Where we are (2026-12-11)
+- **Part 3 done on real hardware:** the lab stick wiped the Dell Inspiron 3585's 128 GB NVMe twice (2026-12-10):
+  **Erased** both times (HMG IS5 Lower, 100% then 1% checked). Heat pause worked (15–19 min). Evidence:
+  [`eraser/tests/lab/2026-12-10-dell-inspiron-3585-first-wipe.md`](../../../../eraser/tests/lab/2026-12-10-dell-inspiron-3585-first-wipe.md).
+  Test serials now go in `nexwipe-lab-serials.txt` on the flashed stick (never in git; repo is public).
+- Last lab build `23c68dc` (slow-start fixes, "test list empty" label, NVMe heat limit from WCTEMP): **one confirming
+  wipe pending**. Branch `eraser-m1-boot-detect`, not on `main` yet.
+- **Next: part 4** (firmware erase commands) in a new session. Part 2 still waits for a SATA laptop.
+
+## Where we were (2026-12-01)
 - All owner decisions made ([owner-decisions.md](owner-decisions.md)); AGENTS.md eraser rule applied.
 - **Milestone 1, part 1 done** (on `main`, 9a8b0d5): the eraser stick starts the Dell Inspiron 3585 test laptop into the
   graphical page and lists its drive with health and warnings; no erasing. The stick now recognises itself after start-up
