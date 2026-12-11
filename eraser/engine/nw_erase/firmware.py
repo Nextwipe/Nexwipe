@@ -276,3 +276,32 @@ def run_ata(key: str, dev: str, run, log: list, size_bytes: int, minutes=None, s
             raise FirmwareFailed(f"{fail}: the drive already has a password; remove it before erasing")
         return _secure_erase(key, dev, run, log, size_bytes, minutes)
     return _ata_sanitize(key, dev, run, log, size_bytes, clock, sleep, poll, progress)
+
+
+def recover(kind: str, dev: str, run, log: list, clock=time.monotonic, sleep=time.sleep) -> list:
+    """Before a new job on a drive whose erase command was cut off (power loss): SATA - remove our temporary password
+    if it is still set; NVMe - wait for the drive's own restarted sanitize to finish. Returns notes for the result."""
+    if kind == "nvme":
+        ctrl, start = _ctrl(dev), clock()
+        while clock() - start < SANITIZE_DEFAULT:
+            raw, why, _ = run(["nvme", "sanitize-log", f"/dev/{ctrl}", "--raw-binary"], 30, binary=True)
+            s = None if why else parse_sanitize_log(raw)
+            if s is None or s["status"] != 2:
+                failed = s is not None and s["status"] == 3
+                return ["After the power cut the drive reported its own erase as failed." if failed else
+                        "The drive finished the erase it was doing when the power was cut."]
+            sleep(POLL)
+        return ["The drive was still erasing itself an hour after the power cut."]
+    st = _state(dev, run, "Could not check the drive after the power cut")
+    if not (st["enabled"] or st["locked"]):
+        return []
+    notes = []
+    for action in (["unlock"] if st["locked"] else []) + ["disable"]:
+        _, why, rc = run(_sec(dev, action), 30)
+        log.append({"step": f"remove temporary password ({action})", "command": " ".join(_sec(dev, action)),
+                    "exit": rc, "error": why})
+    if _state(dev, run, "Could not check the drive after the power cut")["enabled"]:
+        notes.append(f"Drive is still locked with password {PASSWORD}.")
+    else:
+        notes.append(f"Removed the temporary password {PASSWORD} left by the power cut.")
+    return notes

@@ -9,6 +9,11 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-11
+- Lab stick screen: the **Purge methods and the NexWipe SSD method** can now be chosen for a test drive. Only methods
+  the drive can actually run are offered. While the drive erases itself a red "Do not switch off" banner shows and
+  Pause/Cancel are switched off; the laptop must be plugged in. A "Show what would happen" button lists the exact steps
+  and command without erasing anything. The result shows the level reached. After a power cut the drive's card says so
+  and the next erase first cleans up (for SATA drives: removes the temporary password).
 - Clearer drive notes: the eraser now checks NVMe **boot partitions** and **self-encrypting drive** state in a way
   that works with Secure Boot on (the Dell showed "blocked by the system" and "exit 136" before). If a check still
   fails, the note says so in plain words. To be confirmed on the Dell.

@@ -86,7 +86,9 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, job
                 return self._refuse(403)
             url = urlsplit(self.path)
             if url.path == "/api/erase":
-                body = json.dumps(jobs.options() if jobs else {"enabled": False}).encode()
+                with scan.lock:
+                    drives = (scan.state.get("report") or {}).get("drives", [])
+                body = json.dumps(jobs.options(drives) if jobs else {"enabled": False}).encode()
                 return self._send(200, body, "application/json", {"Cache-Control": "no-store"})
             if url.path == "/api/drives":
                 if url.query == "rescan=1":

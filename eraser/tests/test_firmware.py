@@ -271,5 +271,30 @@ class AtaSanitize(unittest.TestCase):
         self.assertIsNone(F.ata_security_state("no security block here"))
 
 
+class Recover(unittest.TestCase):
+    def test_sata_password_left_by_power_cut_removed(self):
+        run, log = FakeAta([hdparm_i(enabled=True, locked=True), hdparm_i()]), []
+        notes = F.recover("sata_ssd", "sda", run, log)
+        self.assertEqual(run.argv[1:3], ["hdparm --user-master u --security-unlock NexWipe /dev/sda",
+                                         "hdparm --user-master u --security-disable NexWipe /dev/sda"])
+        self.assertIn("Removed the temporary password NexWipe", notes[0])
+
+    def test_sata_clean_drive_untouched(self):
+        run = FakeAta([hdparm_i()])
+        self.assertEqual(F.recover("sata_hdd", "sda", run, []), [])
+        self.assertEqual(len(run.argv), 1)
+
+    def test_sata_password_stuck_named(self):
+        run = FakeAta([hdparm_i(enabled=True), hdparm_i(enabled=True)], {"--security-disable": ("", "exit 5", 5)})
+        self.assertIn("still locked with password NexWipe", F.recover("sata_ssd", "sda", run, [])[0])
+
+    def test_nvme_waits_for_restarted_sanitize(self):
+        c = Clock()
+        run = Fake(logs=[sanlog(2), sanlog(2), sanlog(1)])
+        notes = F.recover("nvme", "nvme0n1", run, [], clock=c, sleep=c.sleep)
+        self.assertIn("finished the erase", notes[0])
+        self.assertEqual(c.t, 2 * F.POLL)
+
+
 if __name__ == "__main__":
     unittest.main()

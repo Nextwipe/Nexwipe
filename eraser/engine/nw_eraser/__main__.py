@@ -34,7 +34,8 @@ def _lab_jobs():
     print(f"nw-eraser lab stick: {len(lab())} test drive(s) may be erased", file=sys.stderr, flush=True)
     state = os.environ.get("NW_STATE", "/var/lib/nweraser")
     print(f"nw-eraser lab stick: results folder {state}: {jobs.writable(state)}", file=sys.stderr, flush=True)
-    return jobs.Jobs(state, lab, temperature=temperature, unlocker=unlocker, heat_limit=jobs.nvme_pause_at)
+    return jobs.Jobs(state, lab, temperature=temperature, unlocker=unlocker, heat_limit=jobs.nvme_pause_at,
+                     sleepwake=sleep_wake)
 
 
 def main(argv: list) -> int:

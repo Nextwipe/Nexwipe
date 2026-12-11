@@ -91,6 +91,16 @@ def available(method: str, drive: dict):
     return None
 
 
+def step_names(method: str, drive: dict = None) -> list:
+    """Plain names of a method's steps for the screen and dry run; with a drive, names the command it would get."""
+    cmd = pick(CHAINS.get((method, kind_of(drive or {})), []), _support(drive or {}))
+    own = f"drive's own erase ({COMMANDS[cmd]['name']})" if cmd else "drive's own erase"
+    names = {"HIDDEN": "remove hidden areas", "FW": own, "FWOPT": own + " if supported", "FW2": own + " again if supported",
+             "W00": "0x00", "WAP": "aperiodic random", "V": "verification"}
+    return [names[t] for t in METHODS[method][1].split()
+            if not (t == "HIDDEN" and drive is not None and kind_of(drive) == "nvme")]
+
+
 def level(method: str, used: list, kind: str, done: bool) -> tuple:
     """Level reached (R9) from the commands that actually succeeded; never more than proven."""
     if not done:

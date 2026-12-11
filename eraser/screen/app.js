@@ -127,8 +127,13 @@ function jobView(j) {
     const r = j.result || {};
     box.push(el("div", { class: "result" }, r.result === "Erased" ? el("b", { class: "ok" }, "Erased") : el("b", { class: "bad" }, "Not erased"),
       ` · ${j.standard}`, r.reason ? ` · ${r.reason}` : ""));
+    if (r.level) box.push(el("div", {}, "Level reached: ", el("b", {}, r.level), r.level_note ? ` · ${r.level_note}` : ""));
     for (const n of r.notes || []) box.push(el("div", {}, n));
     return box;
+  }
+  if (j.firmware_running) {   // no Pause / Cancel: stopping a drive's own erase can damage it
+    return [el("div", { class: "w block", role: "alert" }, el("span", { class: "lvl" }, "DO NOT SWITCH OFF"), el("span", {}, j.state_text || "")),
+      el("progress", { max: "100", value: String(pctOf(j)) })];
   }
   if (j.state_text) return [el("div", { class: "w warn" }, j.state_text)];
   const step = j.steps[j.step] || "";
@@ -169,8 +174,13 @@ function renderErase() {
     const kids = [];
     const busy = job && job.state !== "done";
     if (job) kids.push(...jobView(job));
-    const cut = (erase.interrupted || []).find((x) => x.serial === d.serial);
+    const cut = (erase.interrupted || []).find((x) => x.serial === d.serial && x.kind !== "firmware");
     if (cut && !busy) kids.push(el("div", { class: "w warn" }, `A wipe with ${cut.standard} was interrupted at step ${cut.step}. Start the same standard again to continue from that step.`));
+    const fwCut = (erase.interrupted || []).find((x) => x.serial === d.serial && x.kind === "firmware");
+    if (fwCut && !busy) {
+      kids.push(el("div", { class: "w warn" }, `Power was lost while this drive was erasing itself (${fwCut.command}). Result: Not erased. Start the erase again.`
+        + ((d.interface || "").startsWith("sata") ? ` The drive may be locked with password NexWipe; starting the erase again unlocks it first.` : "")));
+    }
     if (!busy) {
       if ((erase.lab_serials || []).includes(d.serial)) {
         const b = el("button", { type: "button", class: "danger-btn" }, job ? "Erase again…" : "Erase…");
@@ -183,14 +193,21 @@ function renderErase() {
 }
 
 function showSteps() {
-  const s = (erase.standards || []).find((x) => x.key === $("std").value);
-  $("steps").textContent = s ? `Steps: ${s.steps.join(" → ")}` : "";
+  const key = $("std").value;
+  const forDrive = target && (erase.steps_for || {})[target.id];
+  const s = (erase.standards || []).find((x) => x.key === key);
+  const steps = (forDrive && forDrive[key]) || (s && s.steps);
+  $("steps").textContent = steps ? `Steps: ${steps.join(" → ")}` : "";
+  $("dry-out").textContent = "";
 }
 
 function openConfirm(d, cut) {
   target = d;
   $("target").textContent = `${d.id} · ${d.model || "Model not reported"} · serial ${d.serial} · ${gb(d.capacity_bytes)}`;
-  $("std").replaceChildren(...(erase.standards || []).map((s) => el("option", { value: s.key }, s.name)));
+  const avail = (erase.available || {})[d.id] || {};
+  const fw = (erase.methods || []).filter((m) => avail[m.key] === null)
+    .map((m) => el("option", { value: m.key }, `${m.name} · includes the drive's own erase command`));
+  $("std").replaceChildren(...(erase.standards || []).map((s) => el("option", { value: s.key }, s.name)), ...fw);
   const byName = cut && (erase.standards || []).find((s) => s.key === cut.standard);
   $("std").value = byName ? byName.key : erase.default_standard;
   $("pct").value = erase.default_verify_pct;
@@ -203,6 +220,15 @@ function openConfirm(d, cut) {
 }
 
 $("std").addEventListener("change", showSteps);
+$("dry").addEventListener("click", async () => {
+  try {
+    const r = await post("/api/erase", { drive: target.id, serial: target.serial, standard: $("std").value, verify_pct: Number($("pct").value), dry_run: true });
+    $("dry-out").textContent = `Would run on ${r.device}: ${r.steps.join(" → ")} · check ${r.verify_pct}%`
+      + (r.command ? ` · drive's own command: ${r.command}` : "") + ". Nothing was erased.";
+  } catch (e) {
+    $("dry-out").textContent = e.message;
+  }
+});
 $("typed").addEventListener("input", () => { $("yes").disabled = $("typed").value !== "ERASE"; });
 $("no").addEventListener("click", () => $("confirm").close());
 $("yes").addEventListener("click", async () => {

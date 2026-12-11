@@ -67,7 +67,7 @@ class Refusals(Lab):
         self.refused(self.jobs(lab=("OTHER",)), "This drive is not on this lab stick's list of test drives.")
         self.refused(self.jobs(), "This drive is not on this lab stick's list of test drives.", drive={**DRIVE, "serial": None})
         self.refused(self.jobs(), "Type ERASE to confirm.", confirm="erase")
-        self.refused(self.jobs(), "Unknown erasure standard.", standard="nist_purge")
+        self.refused(self.jobs(), "Unknown erasure standard.", standard="bogus")
         for pct in (0, 101, "5"):
             self.refused(self.jobs(), "Verification must be above 0% and at most 100%.", verify_pct=pct)
 
@@ -222,6 +222,7 @@ class LabServer(Lab):
         with urllib.request.urlopen(base + "/api/erase", timeout=5) as r:
             opts = json.loads(r.read())
         self.assertTrue(opts["enabled"])
+        self.assertIn("nist_purge", opts["available"]["d1"])   # GET passes the latest scan's drives
         self.assertEqual(post("/api/erase", {"drive": "d9", "confirm": "ERASE"}), (400, {"error": "Drive not found. Scan again."}))
         self.assertEqual(post("/api/erase", {"drive": "d1", "standard": "hmg_is5_lower", "verify_pct": 1, "confirm": "ERASE"}),
                          (400, {"error": "The drive changed since the scan. Scan again."}))  # no confirmed serial
@@ -234,6 +235,108 @@ class LabServer(Lab):
         self.assertEqual(code, 200, job)
         self.assertEqual(self.wait_done(jobs, job["id"])["result"]["result"], "Erased")
         self.assertEqual(post("/api/jobs/j1/cancel", {}), (400, {"error": "No such running job."}))
+
+
+FW_DRIVE = {**DRIVE, "interface": "sata_hdd", "transport": "sata",
+            "firmware_support": {"value": {"se": True, "ese": False}, "source": "test"}}
+
+
+def power(root, *supplies):
+    """Fake /sys/class/power_supply entries: (name, type, online)."""
+    for name, kind, online in supplies:
+        d = os.path.join(root, "sys/class/power_supply", name)
+        os.makedirs(d)
+        with open(os.path.join(d, "type"), "w") as f:
+            f.write(kind + "\n")
+        if online is not None:
+            with open(os.path.join(d, "online"), "w") as f:
+                f.write(f"{online}\n")
+
+
+class FirmwareJobs(Lab):
+    """Methods with the drive's own erase command, through the job runner, with a fake command."""
+
+    def fw_jobs(self, gate=None, **kw):
+        self.calls = []
+
+        def fw_for(drive, **_):
+            def fw(key, log):
+                self.calls.append(key)
+                if gate:
+                    gate.wait(5)
+                with open(self.disk, "r+b") as f:
+                    f.write(b"\0" * len(SECRET))
+                log.append({"step": key, "exit": 0})
+            return fw
+        kw.setdefault("root", self.tmp.name)
+        return self.jobs(fw_for=fw_for, **kw)
+
+    def start(self, jobs, method="nist_purge", drive=FW_DRIVE, **kw):
+        return jobs.start(drive, method, kw.pop("pct", 1), kw.pop("confirm", "ERASE"), serial_seen="LAB123", **kw)
+
+    def test_method_runs_and_reports_level(self):
+        jobs = self.fw_jobs()
+        done = self.wait_done(jobs, self.start(jobs)["id"])
+        r = done["result"]
+        self.assertEqual((r["result"], r["level"]), ("Erased", "Purge"), r)
+        self.assertEqual(self.calls, ["se"])
+        self.assertEqual(self.content(), b"\0" * len(SECRET))
+
+    def test_method_refused_when_unsupported(self):
+        bare = {**FW_DRIVE, "firmware_support": {"value": {}, "source": "test"}}
+        with self.assertRaises(J.Refused) as e:
+            self.start(self.fw_jobs(), drive=bare)
+        self.assertIn("none of the built-in commands", str(e.exception))
+
+    def test_method_refused_on_battery(self):
+        power(self.tmp.name, ("AC", "Mains", 0), ("BAT0", "Battery", None))
+        with self.assertRaises(J.Refused) as e:
+            self.start(self.fw_jobs())
+        self.assertEqual(str(e.exception), "Plug the laptop into mains power before a drive erases itself.")
+        self.assertEqual(self.content(), SECRET)
+
+    def test_on_mains_allowed_and_desktop_allowed(self):
+        self.assertIsNone(J.on_mains(self.tmp.name))   # nothing reported: a desktop
+        power(self.tmp.name, ("AC", "Mains", 1), ("BAT0", "Battery", None))
+        self.assertTrue(J.on_mains(self.tmp.name))
+
+    def test_no_pause_or_cancel_during_firmware(self):
+        gate = threading.Event()
+        jobs = self.fw_jobs(gate)
+        job = self.start(jobs)
+        for _ in range(100):
+            if jobs.options()["jobs"][0].get("firmware_running"):
+                break
+            time.sleep(0.02)
+        for action in ("pause", "cancel"):
+            with self.assertRaises(J.Refused) as e:
+                jobs.act(job["id"], action)
+            self.assertEqual(str(e.exception), "The drive is erasing itself; it cannot be paused or stopped.")
+        gate.set()
+        self.assertEqual(self.wait_done(jobs, job["id"])["result"]["result"], "Erased")
+
+    def test_inflight_listed_after_restart_and_cleared_by_next_job(self):
+        os.makedirs(os.path.join(self.state, "inflight"))
+        with open(os.path.join(self.state, "inflight", "LAB123.json"), "w") as f:
+            json.dump({"command": "se", "name": "Secure Erase", "started": 1}, f)
+        recovered = []
+        jobs = self.fw_jobs(recover=lambda drive, log: recovered.append(drive["serial"]) or [])
+        self.assertIn({"serial": "LAB123", "kind": "firmware", "command": "Secure Erase"}, jobs.options()["interrupted"])
+        self.wait_done(jobs, self.start(jobs)["id"])
+        self.assertEqual(recovered, ["LAB123"])
+        self.assertEqual(os.listdir(os.path.join(self.state, "inflight")), [])
+
+    def test_dry_run_shows_command(self):
+        r = self.start(self.fw_jobs(), confirm="", dry_run=True)
+        self.assertEqual((r["dry_run"], r["command"]), (True, "Secure Erase"))
+        self.assertEqual(self.calls, [])
+
+    def test_options_available_per_drive(self):
+        o = self.fw_jobs().options([{**FW_DRIVE, "id": "d1"}, {"id": "d2", "interface": "other"}])
+        self.assertIsNone(o["available"]["d1"]["nist_purge"])
+        self.assertIn("SSD", o["available"]["d1"]["nexwipe_ssd"])
+        self.assertIn("internal SATA and NVMe", o["available"]["d2"]["nist_purge"])
+        self.assertIn("nist_purge", [m["key"] for m in o["methods"]])
 
 
 class LabList(unittest.TestCase):

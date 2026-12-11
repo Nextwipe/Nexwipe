@@ -7,7 +7,7 @@ import re
 import threading
 import time
 
-from . import wipe
+from . import firmware, methods, wipe
 from .standards import RESUMABLE, STANDARDS, step_names
 
 DEFAULT_STANDARD = "hmg_is5_lower"  # until the Prepare stick page sets one (plan step 08)
@@ -63,6 +63,46 @@ def nvme_pause_at(name: str, identify=None):
     return warn - 3 if 60 <= warn <= 90 else None  # 0 = not reported; outside 60-90 °C = implausible, keep default
 
 
+def on_mains(root: str = "/"):
+    """True on mains power, False on battery only, None when the machine reports no power supplies (a desktop)."""
+    base = os.path.join(root, "sys/class/power_supply")
+    seen = False
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        try:
+            with open(os.path.join(base, name, "type")) as f:
+                kind = f.read().strip()
+            if kind == "Mains":
+                with open(os.path.join(base, name, "online")) as f:
+                    if f.read().strip() == "1":
+                        return True
+            seen = seen or kind in ("Mains", "Battery")
+        except OSError:
+            continue
+    return False if seen else None
+
+
+def real_fw(drive: dict, sleepwake=None, progress=None):
+    """The drive's own erase command for one job, on the real stick (tests pass a fake fw_for)."""
+    name, kind = drive["name"], methods.kind_of(drive)
+    sup = ((drive.get("firmware_support") or {}).get("value")) or {}
+
+    def fw(key, log):
+        if kind == "nvme":
+            why = firmware.nvme_controller_ok(name, {name}, firmware.run)
+            if why:
+                raise firmware.FirmwareFailed(why)
+            firmware.run_nvme(key, name, firmware.run, log, progress=progress)
+        else:
+            firmware.run_ata(key, name, firmware.run, log, drive.get("capacity_bytes") or 0,
+                             minutes=sup.get("ese_minutes" if key == "ese" else "se_minutes"),
+                             sleepwake=sleepwake, progress=progress)
+    return fw
+
+
+def real_recover(drive: dict, log: list) -> list:
+    return firmware.recover(methods.kind_of(drive), drive["name"], firmware.run, log)
+
+
 def _safe_name(serial: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", serial)
 
@@ -70,12 +110,15 @@ def _safe_name(serial: str) -> str:
 class Jobs:
     def __init__(self, state_dir: str, lab_serials: set, by_id_dir: str = "/dev/disk/by-id", dev_dir: str = "/dev",
                  temperature=None, runner=wipe.run, allow_block_device: bool = True, sys_block: str = "/sys/block",
-                 unlocker=None, heat_limit=None):
+                 unlocker=None, heat_limit=None, fw_for=real_fw, recover=real_recover, root: str = "/",
+                 sleepwake=None, method_runner=methods.run_method):
         # lab_serials: a set, or a function returning one (the stick re-reads its list, so a late stick is picked up)
         self.state_dir, self._lab, self.heat_limit = state_dir, lab_serials, heat_limit
         self.by_id_dir, self.dev_dir, self.sys_block, self.unlocker = by_id_dir, dev_dir, sys_block, unlocker
         self.temperature, self.runner, self.allow_block_device = temperature, runner, allow_block_device
         self.lock, self.jobs, self.controls = threading.Lock(), {}, {}
+        self.fw_for, self.recover, self.root, self.sleepwake = fw_for, recover, root, sleepwake
+        self.method_runner = method_runner
 
     @property
     def lab(self) -> set:
@@ -88,13 +131,18 @@ class Jobs:
     def _path(self, sub: str, name: str) -> str:
         return os.path.join(self.state_dir, sub, name)
 
-    def options(self) -> dict:
+    def options(self, drives: list = None) -> dict:
+        """drives: the latest scan's drives, so the screen lists only methods each drive can run."""
         with self.lock:
             jobs = [dict(j) for j in self.jobs.values()]
         lab = self.lab
         return {"enabled": bool(lab), "lab_image": True, "lab_serials": sorted(lab), "default_standard": DEFAULT_STANDARD, "default_verify_pct": DEFAULT_VERIFY_PCT,
                 "standards": [{"key": k, "name": n, "steps": step_names(k), "resumable": k in RESUMABLE}
                               for k, (n, _) in STANDARDS.items()],
+                "methods": [{"key": k, "name": n, "steps": methods.step_names(k), "firmware": True}
+                            for k, (n, _) in methods.METHODS.items()],
+                "available": {d.get("id"): {k: methods.available(k, d) for k in methods.METHODS} for d in drives or []},
+                "steps_for": {d.get("id"): {k: methods.step_names(k, d) for k in methods.METHODS} for d in drives or []},
                 "jobs": jobs, "interrupted": self.interrupted()}
 
     def interrupted(self) -> list:
@@ -107,6 +155,13 @@ class Jobs:
                 out.append({"serial": f[:-5], "standard": s["standard"], "step": s["step"] + 1})
             except (OSError, ValueError, KeyError, TypeError):
                 continue
+        folder = os.path.join(self.state_dir, "inflight")
+        for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            try:
+                with open(os.path.join(folder, f)) as fh:
+                    out.append({"serial": f[:-5], "kind": "firmware", "command": json.load(fh)["name"]})
+            except (OSError, ValueError, KeyError, TypeError):
+                out.append({"serial": f[:-5], "kind": "firmware", "command": "its own erase command"})
         return out
 
     def _same_device(self, name: str, serial: str) -> bool:
@@ -131,16 +186,30 @@ class Jobs:
               serial_seen: str = None, remove_hidden: bool = True) -> dict:
         if not self.enabled:
             raise Refused("This stick cannot erase.")
-        if standard not in STANDARDS:
+        is_method = standard in methods.METHODS
+        if standard not in STANDARDS and not is_method:
             raise Refused("Unknown erasure standard.")
         if not isinstance(verify_pct, (int, float)) or not 0 < verify_pct <= 100:
             raise Refused("Verification must be above 0% and at most 100%.")
         serial, name = (drive.get("serial") or "").strip(), drive.get("name") or ""
         if not serial or serial not in self.lab:
             raise Refused("This drive is not on this lab stick's list of test drives.")
+        if is_method:
+            why = methods.available(standard, drive)
+            if why:
+                raise Refused(why)
+            if on_mains(self.root) is False:
+                raise Refused("Plug the laptop into mains power before a drive erases itself.")
+        title = methods.METHODS[standard][0] if is_method else STANDARDS[standard][0]
+        steps = methods.step_names(standard, drive) if is_method else step_names(standard)
         if dry_run:
-            return {"dry_run": True, "drive": drive.get("id"), "device": f"/dev/{name}", "serial": serial,
-                    "standard": STANDARDS[standard][0], "steps": step_names(standard), "verify_pct": verify_pct}
+            out = {"dry_run": True, "drive": drive.get("id"), "device": f"/dev/{name}", "serial": serial,
+                   "standard": title, "steps": steps, "verify_pct": max(10, verify_pct) if is_method else verify_pct}
+            if is_method:
+                cmd = methods.pick(methods.CHAINS.get((standard, methods.kind_of(drive)), []),
+                                   (drive.get("firmware_support") or {}).get("value"))
+                out["command"] = firmware.COMMANDS[cmd]["name"] if cmd else None
+            return out
         if confirm != "ERASE":
             raise Refused("Type ERASE to confirm.")
         if serial_seen != serial:  # the drive behind this id is not the one shown in the confirmation window
@@ -153,17 +222,20 @@ class Jobs:
                 raise Refused("This drive is already being erased.")
             job_id = f"j{len(self.jobs) + 1}"
             job = {"id": job_id, "drive": drive.get("id"), "name": name, "serial": serial, "model": drive.get("model"),
-                   "standard": STANDARDS[standard][0], "steps": step_names(standard), "step": 0, "done_bytes": 0,
+                   "standard": title, "steps": steps, "step": 0, "done_bytes": 0,
                    "total_bytes": drive.get("capacity_bytes") or 0, "state": "running", "started": time.time(),
-                   "result": None}
+                   "result": None, "firmware_running": False}
             self.jobs[job_id] = job
             self.controls[job_id] = wipe.Control()
-        threading.Thread(target=self._run, args=(job_id, standard, verify_pct, remove_hidden, drive.get("transport")),
-                         daemon=True).start()
+        threading.Thread(target=self._run, args=(job_id, standard, verify_pct, remove_hidden, drive.get("transport"),
+                                                 dict(drive)), daemon=True).start()
         return dict(job)
 
-    def _run(self, job_id: str, standard: str, verify_pct: float, remove_hidden: bool = True, transport: str = None):
+    def _run(self, job_id: str, standard: str, verify_pct: float, remove_hidden: bool = True, transport: str = None,
+             drive: dict = None):
         job, control = self.jobs[job_id], self.controls[job_id]
+        drive, is_method = drive or {}, standard in methods.METHODS
+        inflight = self._path("inflight", _safe_name(job["serial"]) + ".json")
 
         def progress(i, done, total):
             job.update(step=i, done_bytes=done, total_bytes=total or job["total_bytes"])
@@ -173,6 +245,20 @@ class Jobs:
             os.makedirs(os.path.join(self.state_dir, "resume"), exist_ok=True)
         except OSError as e:  # wipe.run also notes that resume is off
             unlock_notes.append(f"Progress folder could not be made ({e.strerror}): {writable(self.state_dir)}"[:600])
+        recover_log = []
+        if os.path.exists(inflight):  # last time the power was cut while this drive erased itself
+            job["state_text"] = "Checking the drive after the power cut…"
+            try:
+                unlock_notes += self.recover(drive, recover_log)
+            except Exception as e:  # noqa: BLE001 - reported; the new job's own checks decide the result
+                unlock_notes.append(f"Check after the power cut failed: {e}"[:300])
+            try:
+                os.remove(inflight)
+            except OSError:
+                pass
+            job.pop("state_text", None)
+        if is_method:
+            return self._run_method(job, control, standard, verify_pct, drive, inflight, unlock_notes, recover_log)
         if remove_hidden and self.unlocker:
             job["state_text"] = "Checking for hidden areas. The screen may go black for a few seconds: do not touch."
             try:
@@ -191,6 +277,58 @@ class Jobs:
                                  control=control, state_path=self._path("resume", _safe_name(job["serial"]) + ".json"))
         except Exception as e:  # noqa: BLE001 - never Erased; the reason is shown
             result = {"result": "Not erased", "reason": f"Engine error: {e}"[:300], "notes": []}
+        self._finish(job, result, unlock_notes, unlock_log)
+
+    def _run_method(self, job, control, standard, verify_pct, drive, inflight, notes, log):
+        """A method with the drive's own erase command (part 4). Hidden-area removal is mandatory here."""
+        def progress(i, done, total):
+            job.update(step=i, done_bytes=done, total_bytes=total or job["total_bytes"])
+
+        def hidden():
+            if not self.unlocker:
+                return []
+            with self.lock:
+                others = any(j["state"] in ("running", "paused") and j["id"] != job["id"] for j in self.jobs.values())
+            got = self.unlocker(job["name"], drive.get("transport"), log.append, may_sleep=not others)
+            notes.extend(n for n in got if "data may remain" not in n)
+            return [n for n in got if "data may remain" in n]
+
+        inner = self.fw_for(drive, sleepwake=self.sleepwake,
+                            progress=lambda f: job.update(done_bytes=int(f * 1000), total_bytes=1000))
+
+        def fw(key, fw_log):
+            job.update(firmware_running=True, state_text="Do not switch off or unplug: the drive is erasing itself.")
+            try:
+                inner(key, fw_log)
+            finally:
+                job["firmware_running"] = False
+                job.pop("state_text", None)
+
+        limit = self.heat_limit(job["name"]) if self.heat_limit else None
+        heat = None if not self.temperature else wipe.Heat(lambda: self.temperature(job["name"]), **(
+            {"pause_at": limit, "resume_at": limit - 10} if limit else {}))
+
+        def tick():
+            control.check()
+            if heat:
+                heat.check()
+
+        try:
+            os.makedirs(os.path.dirname(inflight), exist_ok=True)
+        except OSError as e:
+            notes.append(f"Power-cut note folder could not be made ({e.strerror})")
+            inflight = None
+        try:
+            result = self.method_runner(os.path.join(self.dev_dir, job["name"]), standard, drive, verify_pct, fw,
+                                        hidden=hidden, still_same=lambda: self._same_device(job["name"], job["serial"]),
+                                        progress=progress, inflight_path=inflight,
+                                        allow_block_device=self.allow_block_device, tick=tick)
+        except Exception as e:  # noqa: BLE001 - never Erased; the reason is shown
+            result = {"result": "Not erased", "reason": f"Engine error: {e}"[:300], "notes": [], "level": "none"}
+        job["firmware_running"] = False
+        self._finish(job, result, notes, log)
+
+    def _finish(self, job, result, unlock_notes, unlock_log):
         result = {"drive": {k: job[k] for k in ("serial", "model", "name")}, **result}
         result["notes"] = unlock_notes + (result.get("notes") or [])
         result["steps"] = unlock_log + (result.get("steps") or [])
@@ -204,13 +342,15 @@ class Jobs:
             result.setdefault("notes", []).append(
                 f"Result could not be saved to the stick ({e.strerror}): {writable(self.state_dir)}"[:600])
         with self.lock:
-            job.update(state="done", result={k: result.get(k) for k in ("result", "reason", "notes", "steps")})
+            job.update(state="done", result={k: result.get(k) for k in ("result", "reason", "notes", "steps", "level", "level_note")})
 
     def act(self, job_id: str, action: str) -> dict:
         with self.lock:
             job, control = self.jobs.get(job_id), self.controls.get(job_id)
             if not job or job["state"] == "done":
                 raise Refused("No such running job.")
+            if job.get("firmware_running") and action in ("pause", "cancel"):
+                raise Refused("The drive is erasing itself; it cannot be paused or stopped.")
             if action == "pause":
                 control.pause()
                 job["state"] = "paused"

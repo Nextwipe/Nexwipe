@@ -28,6 +28,8 @@
   <label>Erasure standard <select id="std"></select></label>
   <label>Check after erasing (% of the drive) <input id="pct" type="number" min="1" max="100" step="1"></label>
   <p id="steps" class="steps"></p>
+  <div class="actions"><button id="dry" type="button">Show what would happen (erases nothing)</button></div>
+  <p id="dry-out" class="steps" role="status"></p>
   <p class="danger">Everything on this drive will be destroyed. This cannot be undone.</p>
   <label><span>Type <b>ERASE</b> to confirm</span> <input id="typed" autocomplete="off" spellcheck="false"></label>
   <p id="confirm-error" class="bad" role="alert"></p>
