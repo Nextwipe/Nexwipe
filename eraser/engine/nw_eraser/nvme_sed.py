@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 from typing import Optional
 
 from .ata import unknown, v
 
-BOOT_UNKNOWN = "boot partition presence unknown — may hold system data"
+BOOT_UNKNOWN = "Could not check for NVMe boot partitions"
 
 
 def _json(raw: str) -> Optional[dict]:
@@ -56,6 +57,23 @@ def parse_regs(js: Optional[dict]) -> Optional[dict]:
         return None
 
 
+def boot_from_log(ctrl: str, run) -> dict:
+    """Second way to ask, used when Secure Boot blocks register reads (real Dell): the Boot Partition log (0x15),
+    an ordinary admin command. Bytes 4-7 BPINFO, bits 14:0 = size in 128 KiB units. A drive without boot partitions
+    has no such log and answers Invalid Log Page / Invalid Field."""
+    raw, why = run(["nvme", "get-log", f"/dev/{ctrl}", "--log-id=21", "--log-len=16", "--raw-binary"])
+    if why:
+        if re.search(r"invalid.?(log.?page|field)", why, re.I):
+            return v({"boot_partitions": False}, "nvme get-log 0x15")
+        return unknown(f"{BOOT_UNKNOWN}: {why}")
+    data = raw.encode("latin-1")
+    if len(data) < 8 or data[0] != 0x15:
+        return unknown(f"{BOOT_UNKNOWN}: unrecognised answer")
+    units = struct.unpack_from("<I", data, 4)[0] & 0x7FFF
+    return v({"boot_partitions": True, "size_kib": units * 128} if units else {"boot_partitions": False},
+             "nvme get-log 0x15")
+
+
 def _nsids(js: Optional[dict]) -> Optional[list]:
     if not js or not isinstance(js.get("nsid_list"), list):
         return None
@@ -90,7 +108,7 @@ def nvme_extras(disk: str, run, block_devs: list) -> dict:
 
     raw, why = run(["nvme", "show-regs", f"/dev/{ctrl}", "-o", "json"])
     regs = None if why else parse_regs(_json(raw))
-    out["boot_partitions"] = v(regs, "nvme show-regs") if regs else unknown(BOOT_UNKNOWN)
+    out["boot_partitions"] = v(regs, "nvme show-regs") if regs else boot_from_log(ctrl, run)
 
     if not areas:
         out["write_protect"] = unknown("controller identify not readable")
@@ -133,10 +151,44 @@ def parse_sedutil(text: str) -> Optional[dict]:
     return out
 
 
+_TCG_CODES = {code: name for code, name in [(int(c, 16), n) for c, n in _TCG]}
+
+
+def parse_level0(raw: bytes) -> Optional[dict]:
+    """TCG Level 0 Discovery: 48-byte header (bytes 0-3 = length after them), then features (code u16, version,
+    length). Locking feature 0x0002 byte 4: bit 1 enabled, bit 2 locked, bit 4 MBR shadow enabled. Block SID 0x0402
+    byte 4 bit 1. Same output as parse_sedutil."""
+    if len(raw) < 48:
+        return None
+    end, pos, out, flags = min(len(raw), 4 + struct.unpack_from(">I", raw)[0]), 48, {}, {}
+    while pos + 4 <= end:
+        code, _, n = struct.unpack_from(">HBB", raw, pos)
+        data = raw[pos + 4:pos + 4 + n]
+        if code in _TCG_CODES and "tcg" not in out:
+            out["tcg"] = _TCG_CODES[code]
+        elif code == 0x0002 and data:
+            flags.update(locking_enabled=bool(data[0] & 0x02), locked=bool(data[0] & 0x04), mbr_shadow=bool(data[0] & 0x10))
+        elif code == 0x0402 and data:
+            flags["block_sid"] = bool(data[0] & 0x02)
+        pos += 4 + n
+    return {"tcg": out["tcg"], **flags} if out else {"tcg": "none"}
+
+
 def sed_extras(disk: str, run) -> dict:
+    """NVMe: TCG discovery read directly (sedutil-cli crashed on the real Dell). SATA: sedutil-cli."""
+    if disk.startswith("nvme"):
+        ctrl = re.sub(r"n\d+$", "", disk)
+        raw, why = run(["nvme", "security-recv", f"/dev/{ctrl}", "--secp=1", "--spsp=1", "--size=2048", "--al=2048",
+                        "--raw-binary"])
+        if why:  # a drive without security commands answers Invalid Opcode / Field: no self-encryption
+            return v({"tcg": "none"}, "nvme security-recv") if re.search(r"invalid", why, re.I) else unknown(why)
+        data = raw.encode("latin-1")
+        data = data.split(b"Success\n", 1)[1] if data.startswith(b"NVME Security Receive") else data
+        p = parse_level0(data)
+        return v(p, "TCG discovery (nvme security-recv)") if p else unknown("unrecognised self-encryption answer")
     raw, why = run(["sedutil-cli", "--query", f"/dev/{disk}"])
     if why:
-        return unknown(why)
+        return unknown("the self-encryption check program crashed on this drive" if why.startswith("exit 136") else why)
     p = parse_sedutil(raw)
     return v(p, "sedutil-cli --query") if p else unknown("unrecognised sedutil output")
 

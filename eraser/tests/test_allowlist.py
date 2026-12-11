@@ -23,6 +23,8 @@ ALLOWED = [
     "nvme id-ctrl /dev/nvme0 -o json", "nvme list-ns /dev/nvme0 -o json", "nvme list-ns /dev/nvme1 -a -o json",
     "nvme id-ns /dev/nvme0n1 -o json", "nvme show-regs /dev/nvme0 -o json", "nvme get-feature /dev/nvme0n2 -f 0x84 -o json",
     "sedutil-cli --query /dev/sda", "sedutil-cli --query /dev/nvme0n1",
+    "nvme get-log /dev/nvme0 --log-id=21 --log-len=16 --raw-binary",
+    "nvme security-recv /dev/nvme0 --secp=1 --spsp=1 --size=2048 --al=2048 --raw-binary",
     "mmc extcsd read /dev/mmcblk0",
     "dmidecode -t 17",
 ]
@@ -37,7 +39,9 @@ REFUSED = [
     "nvme format /dev/nvme0n1", "nvme sanitize /dev/nvme0", "nvme create-ns /dev/nvme0", "nvme delete-ns /dev/nvme0",
     "nvme attach-ns /dev/nvme0", "nvme detach-ns /dev/nvme0", "nvme set-feature /dev/nvme0 -f 0x84",
     "nvme get-feature /dev/nvme0n1 -f 0x84 -v 1 -o json", "nvme write-zeroes /dev/nvme0n1", "nvme admin-passthru /dev/nvme0",
-    "nvme id-ctrl /dev/nvme0n1p1 -o json",
+    "nvme id-ctrl /dev/nvme0n1p1 -o json", "nvme security-send /dev/nvme0 --secp=1 --spsp=1",
+    "nvme get-log /dev/nvme0 --log-id=21 --log-len=16 --raw-binary --lsp=1",
+    "nvme security-recv /dev/nvme0 --secp=2 --spsp=1 --size=2048 --al=2048 --raw-binary",
     "sedutil-cli --revertTPer x /dev/sda", "sedutil-cli --PSIDrevert x /dev/sda", "sedutil-cli --initialSetup x /dev/sda",
     "smartctl -t long /dev/sda", "smartctl -s on /dev/sda", "smartctl -i -j /dev/sda --set=wcache,off",
     "mmc erase discard 0 10 /dev/mmcblk0", "mmc extcsd write 0 0 /dev/mmcblk0",
@@ -47,6 +51,14 @@ REFUSED = [
 
 
 class AllowlistTest(unittest.TestCase):
+    def test_raw_binary_output_survives(self):
+        done = subprocess.CompletedProcess([], 0, bytes(range(256)), b"")
+        with mock.patch.object(allowlist.shutil, "which", return_value="/usr/sbin/nvme"), \
+             mock.patch.object(allowlist.subprocess, "Popen", popen(done)):
+            out, why = run("nvme get-log /dev/nvme0 --log-id=21 --log-len=16 --raw-binary".split())
+        self.assertIsNone(why)
+        self.assertEqual(out.encode("latin-1"), bytes(range(256)))
+
     def test_each_allowed_shape_passes(self):
         for cmd in ALLOWED:
             with self.subTest(cmd=cmd):

@@ -9,6 +9,9 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-11
+- Clearer drive notes: the eraser now checks NVMe **boot partitions** and **self-encrypting drive** state in a way
+  that works with Secure Boot on (the Dell showed "blocked by the system" and "exit 136" before). If a check still
+  fails, the note says so in plain words. To be confirmed on the Dell.
 - Lab stick: the **Purge methods** (NIST 800-88 Purge, NIST 800-88, NIST Clear, NIST r2 Purge, IEEE 2883 Purge,
   Sanitize Crypto) and the **NexWipe SSD method** are built. Before the drive erases itself, the stick hides test marks
   on at least 10% of it; afterwards every mark must be gone and the drive must still have the same serial number and

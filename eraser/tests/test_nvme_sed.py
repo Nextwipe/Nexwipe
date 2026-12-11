@@ -1,5 +1,6 @@
 """NVMe areas, self-encrypting drive state, eMMC. Run from eraser/: python3 -m unittest discover -s tests"""
 import json
+import struct
 import os
 import sys
 import unittest
@@ -9,7 +10,23 @@ from nw_eraser import nvme_sed  # noqa: E402
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 REAL = "real/dell-inspiron-3585/"
-UNKNOWN_BOOT = {"value": None, "unknown": "boot partition presence unknown — may hold system data"}
+UNKNOWN_BOOT = {"value": None, "unknown": "Could not check for NVMe boot partitions: tool not on this stick"}
+REGS_BLOCKED = "exit 1: get-property: Operation not permitted"   # real Dell, Secure Boot on
+
+
+def level0(*features):
+    """TCG Level 0 Discovery answer: 48-byte header (first 4 bytes = length after them), then features."""
+    body = b"".join(struct.pack(">HBB", code, 0x10, len(data)) + data for code, data in features)
+    return struct.pack(">I", 44 + len(body)) + bytes(44) + body
+
+
+def recv_out(raw):
+    """What nvme-cli 2.13 security-recv --raw-binary prints: a text line, then the bytes (decoded as allowlist does)."""
+    return "NVME Security Receive Command Success\n" + raw.decode("latin-1")
+
+
+def boot_log(bpsz):
+    return (bytes([0x15, 0, 0, 0]) + struct.pack("<I", bpsz) + bytes(8)).decode("latin-1")
 
 
 def fx(name):
@@ -101,8 +118,29 @@ class BootAndWriteProtectTest(unittest.TestCase):
 
     def test_boot_partitions_unknown_when_regs_fail(self):
         # Real Dell: registers blocked under Secure Boot ("get-property: Operation not permitted", exit 1)
-        out = nvme_sed.nvme_extras("nvme0n1", runner({"nvme show-regs /dev/nvme0 -o json": (None, "exit 1: no message")}), ["nvme0n1"])
+        out = nvme_sed.nvme_extras("nvme0n1", runner({"nvme show-regs /dev/nvme0 -o json": (None, REGS_BLOCKED)}), ["nvme0n1"])
         self.assertEqual(out["boot_partitions"], UNKNOWN_BOOT)
+
+    def boot_via_log(self, answer):
+        return nvme_sed.nvme_extras("nvme0n1", runner({"nvme show-regs /dev/nvme0 -o json": (None, REGS_BLOCKED),
+                                                       "nvme get-log /dev/nvme0 --log-id=21 --log-len=16 --raw-binary": answer}),
+                                    ["nvme0n1"])["boot_partitions"]
+
+    def test_boot_log_invalid_means_none(self):
+        """A drive without boot partitions has no boot-partition log: it answers Invalid Log Page."""
+        b = self.boot_via_log((None, "exit 1: NVMe status: Invalid Log Page: The log page indicated is invalid(0x109)"))
+        self.assertEqual(b, {"value": {"boot_partitions": False}, "source": "nvme get-log 0x15"})
+
+    def test_boot_log_present(self):
+        b = self.boot_via_log(boot_log(2))   # BPSZ 2 x 128 KiB
+        self.assertEqual(b, {"value": {"boot_partitions": True, "size_kib": 256}, "source": "nvme get-log 0x15"})
+
+    def test_boot_log_zero_size_is_none(self):
+        self.assertFalse(self.boot_via_log(boot_log(0))["value"]["boot_partitions"])
+
+    def test_boot_log_other_failure_unknown(self):
+        b = self.boot_via_log((None, "exit 1: Operation not permitted"))
+        self.assertEqual(b["unknown"], "Could not check for NVMe boot partitions: exit 1: Operation not permitted")
         self.assertIsNone(nvme_sed.parse_regs(json.loads(fx(REAL + "nvme0-show-regs.json"))))
 
     def test_write_protect_not_supported_skips_query(self):
@@ -149,6 +187,35 @@ class SedTest(unittest.TestCase):
         self.assertIsNone(nvme_sed.parse_sedutil("bad output"))
         self.assertEqual(nvme_sed.sed_extras("sda", runner({"sedutil-cli --query /dev/sda": "bad output"})),
                          {"value": None, "unknown": "unrecognised sedutil output"})
+
+    def test_level0_opal2_unlocked(self):
+        raw = level0((0x0001, bytes(12)), (0x0002, bytes([0x0B]) + bytes(11)), (0x0203, bytes(16)))  # locking on, not locked
+        self.assertEqual(nvme_sed.parse_level0(raw), {"tcg": "opal2", "locking_enabled": True, "locked": False,
+                                                      "mbr_shadow": False})
+
+    def test_level0_locked_mbr_blocksid(self):
+        raw = level0((0x0002, bytes([0x17]) + bytes(11)), (0x0203, bytes(16)), (0x0402, bytes([0x02]) + bytes(11)))
+        self.assertEqual(nvme_sed.parse_level0(raw), {"tcg": "opal2", "locking_enabled": True, "locked": True,
+                                                      "mbr_shadow": True, "block_sid": True})
+
+    def test_level0_empty_is_none(self):
+        self.assertEqual(nvme_sed.parse_level0(level0()), {"tcg": "none"})
+        self.assertIsNone(nvme_sed.parse_level0(b"\0" * 10))
+
+    def test_nvme_uses_security_recv(self):
+        cmd = "nvme security-recv /dev/nvme0 --secp=1 --spsp=1 --size=2048 --al=2048 --raw-binary"
+        out = nvme_sed.sed_extras("nvme0n1", runner({cmd: recv_out(level0((0x0203, bytes(16))))}))
+        self.assertEqual(out, {"value": {"tcg": "opal2"}, "source": "TCG discovery (nvme security-recv)"})
+
+    def test_nvme_without_security_commands_is_none(self):
+        cmd = "nvme security-recv /dev/nvme0 --secp=1 --spsp=1 --size=2048 --al=2048 --raw-binary"
+        out = nvme_sed.sed_extras("nvme0n1", runner({cmd: (None, "exit 1: NVMe status: Invalid Command Opcode(0x1)")}))
+        self.assertEqual(out["value"], {"tcg": "none"})
+
+    def test_sedutil_136_plain(self):
+        """Real Dell: sedutil-cli crashed (exit 136 = killed by a floating-point error)."""
+        out = nvme_sed.sed_extras("sda", runner({"sedutil-cli --query /dev/sda": (None, "exit 136: no message")}))
+        self.assertEqual(out["unknown"], "the self-encryption check program crashed on this drive")
 
     def test_sed_tool_missing(self):
         self.assertEqual(nvme_sed.sed_extras("sda", runner({})), {"value": None, "unknown": "tool not on this stick"})

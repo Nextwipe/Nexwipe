@@ -15,7 +15,7 @@ REPORT = {
          "health": {"value": {"health_passed": True, "percent_used": 1}, "source": "smartctl -a"},
          "firmware_support": {"value": {"nf_ude": True, "nf_ce": False, "san_be": False, "san_ce": False, "san_ow": False,
                                         "se": False, "ese": False, "tcg_ce": False}, "source": "nvme id-ctrl"},
-         "warnings": [{"code": "nvme_boot_partitions_unknown", "level": "info", "text": "Could not check NVMe boot partitions (blocked by the system). They may hold system data."}]},
+         "warnings": [{"code": "nvme_boot_partitions_unknown", "level": "info", "text": "Could not check whether this NVMe drive has boot partitions. They may hold system data."}]},
         {"id": "d2", "name": "sda", "kind": "SATA HDD", "model": "ST1000LM035-1RK172", "serial": "WD-X", "capacity_bytes": 1000204886016,
          "health": {"value": None, "unknown": "timed out"},
          "firmware_support": {"value": {"se": True, "ese": True, "san_be": False, "frozen": True}, "source": "ATA IDENTIFY (sysfs)"},

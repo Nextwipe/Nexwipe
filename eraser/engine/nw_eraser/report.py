@@ -35,7 +35,7 @@ WARNINGS = {
     "nvme_detached_ns": ("warn", "This NVMe drive has sections the laptop cannot see (detached namespaces). They may hold data."),
     "nvme_ns_no_block": ("warn", "This NVMe drive has a section without a visible disk. It may hold data."),
     "nvme_boot_partitions": ("info", "NVMe boot partitions exist outside normal storage. The report will say whether they are empty."),
-    "nvme_boot_partitions_unknown": ("info", "Could not check NVMe boot partitions (blocked by the system). They may hold system data."),
+    "nvme_boot_partitions_unknown": ("info", "Could not check whether this NVMe drive has boot partitions. They may hold system data."),
     "nvme_rpmb": ("info", "Protected memory area (RPMB) present. It cannot be erased and is not for user data."),
     "nvme_write_protect": ("block", "This NVMe section is write-protected. It cannot be erased."),
     "emmc": ("info", "Soldered eMMC storage chip."),
