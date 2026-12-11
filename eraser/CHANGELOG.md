@@ -9,6 +9,11 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-11
+- Lab stick: the **Purge methods** (NIST 800-88 Purge, NIST 800-88, NIST Clear, NIST r2 Purge, IEEE 2883 Purge,
+  Sanitize Crypto) and the **NexWipe SSD method** are built. Before the drive erases itself, the stick hides test marks
+  on at least 10% of it; afterwards every mark must be gone and the drive must still have the same serial number and
+  size. The result states the level actually reached, e.g. "Purge (vendor-dependent)" when only NVMe Format was
+  available. Tested on a pretend drive; not yet on the screen.
 - Lab stick: the commands that make a **SATA drive erase itself** (Secure Erase, Enhanced Secure Erase, Sanitize) are
   written and tested on a pretend drive. Secure Erase uses a temporary password, `NexWipe`, which is always removed
   afterwards; if it ever cannot be removed, the result says so and names it. **Not yet tested on a real SATA drive.**
