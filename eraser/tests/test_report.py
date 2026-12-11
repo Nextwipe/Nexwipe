@@ -203,6 +203,14 @@ class ReportTest(unittest.TestCase):
         self.assertIn("nvme_boot_partitions_unknown", c)
         for bad in ("hpa", "dco", "health_failed", "nvme_unallocated", "nvme_detached_ns", "nvme_write_protect"):
             self.assertNotIn(bad, c)
+        fw = d["firmware_support"]["value"]
+        self.assertEqual([k for k in ("nf_ude", "nf_ce", "san_be", "san_ce", "san_ow") if fw[k]], ["nf_ude"])
+
+    def test_every_drive_has_firmware_support(self):
+        build(self.root)
+        r = self.detect(runner(SATA_HPA))
+        for d in r["drives"]:
+            self.assertIn("firmware_support", d)
 
 
 if __name__ == "__main__":

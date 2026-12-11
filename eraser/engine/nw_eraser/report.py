@@ -237,9 +237,9 @@ def detect_all(root: str = "/", run=allowlist.run) -> dict:
             continue
         d["kind"] = _kind(d)
         if d["transport"] == "sata":
-            d.update(_safe(ata.sata_extras, s, name, run, keys=("hpa", "dco", "passwords", "health")))
+            d.update(_safe(ata.sata_extras, s, name, run, keys=("hpa", "dco", "passwords", "firmware_support", "health")))
         if d["transport"] == "nvme":
-            d.update(_safe(nvme_sed.nvme_extras, name, run, names, keys=("areas", "namespaces", "boot_partitions", "write_protect")))
+            d.update(_safe(nvme_sed.nvme_extras, name, run, names, keys=("areas", "namespaces", "boot_partitions", "write_protect", "firmware_support")))
             d["health"] = _safe(ata.smart_extras, name, run)
         if d["transport"] in ("sata", "nvme"):
             d["tcg"] = _safe(nvme_sed.sed_extras, name, run)

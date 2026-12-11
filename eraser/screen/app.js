@@ -27,6 +27,20 @@ function healthFact(d) {
   return fact("Health", el("span", {}, verdict, parts.length ? ` · ${parts.join(" · ")}` : ""));
 }
 
+// Plain names of the drive's built-in erase commands; same table in engine/nw_eraser/text_view.py (OWN_ERASE).
+const OWN_ERASE = { nf_ude: "NVMe Format (user data)", nf_ce: "NVMe Format (crypto)", san_be: "Sanitize block erase",
+  san_ce: "Sanitize crypto erase", san_ow: "Sanitize overwrite", se: "Secure Erase", ese: "Enhanced Secure Erase",
+  tcg_ce: "Self-encrypting key change" };
+
+function ownEraseFact(d) {
+  const f = d.firmware_support;
+  if (!f) return null;
+  if (f.value === null) return fact("Own erase commands", unknownSpan(f));
+  const have = Object.keys(OWN_ERASE).filter((k) => f.value[k]).map((k) => OWN_ERASE[k]);
+  if (!have.length) return fact("Own erase commands", el("b", {}, "none found"));
+  return fact("Own erase commands", el("b", {}, have.join(", ") + (f.value.frozen ? " (blocked until a short sleep)" : "")));
+}
+
 function warnings(list) {
   if (!list.length) return null;
   return el("ul", { class: "warn-list" }, ...list.map((w) =>
@@ -41,7 +55,8 @@ function driveCard(d) {
       fact("Size", el("b", {}, gb(d.capacity_bytes))),
       fact("Serial", d.serial ? el("b", {}, d.serial) : el("span", { class: "unknown" }, "not reported")),
       d.firmware ? fact("Firmware", el("b", {}, d.firmware)) : null,
-      healthFact(d)),
+      healthFact(d),
+      ownEraseFact(d)),
     warnings(d.warnings || []),
     el("div", { class: "erase-area", id: `ea-${d.id}`, hidden: "" }));
 }

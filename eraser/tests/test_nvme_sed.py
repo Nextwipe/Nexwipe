@@ -25,6 +25,38 @@ def runner(outputs):
     return run
 
 
+class FirmwareSupportTest(unittest.TestCase):
+    """Which built-in erase commands an NVMe drive has (read-only, from nvme id-ctrl)."""
+
+    def test_dell_nvme_support(self):
+        p = nvme_sed.parse_fw_support_nvme(json.loads(fx(REAL + "nvme0-id-ctrl.json")))
+        self.assertEqual(p, {"nf_ude": True, "nf_ce": False, "san_be": False, "san_ce": False, "san_ow": False,
+                             "se": False, "ese": False, "tcg_ce": False, "format_all_namespaces": True})
+
+    def test_nvme_full_support(self):
+        p = nvme_sed.parse_fw_support_nvme(json.loads(fx("nvme-id-ctrl-full.json")))  # oacs 15, fna 4, sanicap 3
+        self.assertEqual({k: p[k] for k in ("nf_ude", "nf_ce", "san_ce", "san_be", "san_ow", "format_all_namespaces")},
+                         {"nf_ude": True, "nf_ce": True, "san_ce": True, "san_be": True, "san_ow": False,
+                          "format_all_namespaces": False})
+
+    def test_crypto_format_needs_format(self):
+        p = nvme_sed.parse_fw_support_nvme({"oacs": 0, "fna": 4, "sanicap": 0})
+        self.assertEqual((p["nf_ude"], p["nf_ce"]), (False, False))
+
+    def test_garbage_is_none(self):
+        self.assertIsNone(nvme_sed.parse_fw_support_nvme({"oacs": "x"}))
+
+    def test_extras_carry_support(self):
+        out = nvme_sed.nvme_extras("nvme0n1", runner({"nvme id-ctrl /dev/nvme0 -o json": fx(REAL + "nvme0-id-ctrl.json")}), ["nvme0n1"])
+        self.assertEqual(out["firmware_support"]["source"], "nvme id-ctrl")
+        self.assertTrue(out["firmware_support"]["value"]["nf_ude"])
+
+    def test_extras_unknown_when_unreadable(self):
+        out = nvme_sed.nvme_extras("nvme0n1", runner({}), ["nvme0n1"])
+        self.assertIsNone(out["firmware_support"]["value"])
+        self.assertTrue(out["firmware_support"]["unknown"])
+
+
 class IdCtrlTest(unittest.TestCase):
     def test_unallocated_space(self):
         self.assertEqual(nvme_sed.parse_id_ctrl(json.loads(fx("nvme-id-ctrl-full.json")))["unallocated_bytes"], 256060514304)

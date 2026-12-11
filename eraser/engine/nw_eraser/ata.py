@@ -51,6 +51,27 @@ def ata_passwords(words: list) -> Optional[dict]:
             "master_level": "maximum" if w128 & 0x0100 else "high"}
 
 
+def _minutes(word: int):
+    """IDENTIFY words 89/90: erase time estimate; bit 15 set = bits 14:0 x 2 min, else bits 7:0 x 2 min; 0 = not given."""
+    n = (word & 0x7FFF) if word & 0x8000 else (word & 0xFF)
+    return n * 2 or None
+
+
+def parse_fw_support_ata(words: list) -> dict:
+    """Built-in erase commands from IDENTIFY: word 82 bit 1 security; word 128 bits 1 enabled, 2 locked, 3 frozen,
+    5 enhanced erase; words 89/90 times; word 59 bit 12 sanitize, 13 crypto, 14 overwrite, 15 block erase."""
+    w82, w128, w59 = words[82], words[128], words[59]
+    sec = w82 not in (0, 0xFFFF) and bool(w82 & 0x0002)
+    locked = sec and bool(w128 & 0x0004)
+    se = sec and not locked
+    san = bool(w59 & 0x1000)
+    return {"nf_ude": False, "nf_ce": False, "se": se, "ese": se and bool(w128 & 0x0020),
+            "san_be": san and bool(w59 & 0x8000), "san_ce": san and bool(w59 & 0x2000), "san_ow": san and bool(w59 & 0x4000),
+            "tcg_ce": False, "security_enabled": sec and bool(w128 & 0x0002), "locked": locked,
+            "frozen": sec and bool(w128 & 0x0008), "se_minutes": _minutes(words[89]) if sec else None,
+            "ese_minutes": _minutes(words[90]) if sec else None}
+
+
 def parse_smart(js: dict) -> dict:
     out: dict = {}
     if isinstance(js.get("smart_status"), dict) and "passed" in js["smart_status"]:
@@ -106,7 +127,9 @@ def sata_extras(s, disk: str, run) -> dict:
     words = caps.parse_ata_identify_text(text) if text else None
     if words is None:
         out["passwords"] = unknown(why or "identify data malformed")
+        out["firmware_support"] = unknown(why or "identify data malformed")
     else:
+        out["firmware_support"] = v(parse_fw_support_ata(words), "ATA IDENTIFY (sysfs)")
         p = ata_passwords(words)
         out["passwords"] = v(p if p else {"supported": False}, "ATA IDENTIFY (sysfs)")
 

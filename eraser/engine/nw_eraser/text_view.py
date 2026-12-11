@@ -35,6 +35,23 @@ def _health(d: dict) -> str:
     return out
 
 
+# Plain names of the drive's built-in erase commands; same table in screen/app.js (OWN_ERASE).
+OWN_ERASE = {"nf_ude": "NVMe Format (user data)", "nf_ce": "NVMe Format (crypto)", "san_be": "Sanitize block erase",
+             "san_ce": "Sanitize crypto erase", "san_ow": "Sanitize overwrite", "se": "Secure Erase",
+             "ese": "Enhanced Secure Erase", "tcg_ce": "Self-encrypting key change"}
+
+
+def own_erase(d: dict):
+    f = d.get("firmware_support")
+    if not f:
+        return None
+    if f.get("value") is None:
+        return f"Own erase commands: unknown ({f.get('unknown', 'not read')})"
+    have = [name for k, name in OWN_ERASE.items() if f["value"].get(k)]
+    frozen = " (blocked until a short sleep)" if have and f["value"].get("frozen") else ""
+    return "Own erase commands: " + (", ".join(have) + frozen if have else "none found")
+
+
 def _lab() -> bool:
     """A lab image carries the erase engine (build.sh copies nw_erase only into lab images)."""
     return importlib.util.find_spec("nw_erase") is not None
@@ -54,6 +71,8 @@ def render(rep: dict, width: int = 80, lab: bool = None) -> str:
     for d in drives:
         lines.append(f"{d['id']}  {d.get('kind', '')}  {d.get('model') or 'model unknown'}  {gb(d.get('capacity_bytes'))}"[:width])
         lines.append(f"    Serial: {d.get('serial') or 'not reported'}   {_health(d)}"[:width])
+        if own_erase(d):
+            lines += _wrap("    ", own_erase(d), width)
         for x in d.get("warnings", []):
             lines += _wrap(f"    [{TAG[x['level']]}] ", x["text"], width)
         lines.append("")

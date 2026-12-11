@@ -13,9 +13,12 @@ REPORT = {
     "drives": [
         {"id": "d1", "name": "nvme0n1", "kind": "NVMe SSD", "model": "SSD 128GB", "serial": "TESTSN00001", "capacity_bytes": 128035676160,
          "health": {"value": {"health_passed": True, "percent_used": 1}, "source": "smartctl -a"},
+         "firmware_support": {"value": {"nf_ude": True, "nf_ce": False, "san_be": False, "san_ce": False, "san_ow": False,
+                                        "se": False, "ese": False, "tcg_ce": False}, "source": "nvme id-ctrl"},
          "warnings": [{"code": "nvme_boot_partitions_unknown", "level": "info", "text": "Could not check NVMe boot partitions (blocked by the system). They may hold system data."}]},
         {"id": "d2", "name": "sda", "kind": "SATA HDD", "model": "ST1000LM035-1RK172", "serial": "WD-X", "capacity_bytes": 1000204886016,
          "health": {"value": None, "unknown": "timed out"},
+         "firmware_support": {"value": {"se": True, "ese": True, "san_be": False, "frozen": True}, "source": "ATA IDENTIFY (sysfs)"},
          "warnings": [{"code": "hpa", "level": "warn", "text": "Hidden area (HPA): part of this drive is hidden from normal use. Data there survives a normal wipe."}]},
     ],
     "hidden_removable": [{"name": "sdd", "model": "Cruzer Blade", "size_bytes": 16000000000}],
@@ -31,6 +34,17 @@ class TextViewTest(unittest.TestCase):
             self.assertIn(s, t)
         self.assertIn("BLOCK", t)
         self.assertNotIn("verified", t.lower())
+
+    def test_own_erase_commands_line(self):
+        t = text_view.render(REPORT, lab=False)
+        self.assertIn("Own erase commands: NVMe Format (user data)", t)
+        self.assertEqual(text_view.own_erase(REPORT["drives"][1]),
+                         "Own erase commands: Secure Erase, Enhanced Secure Erase (blocked until a short sleep)")
+        self.assertIn("Own erase commands: Secure Erase", t)
+        self.assertEqual(text_view.own_erase({"firmware_support": {"value": {"se": False}}}), "Own erase commands: none found")
+        self.assertEqual(text_view.own_erase({"firmware_support": {"value": None, "unknown": "timed out"}}),
+                         "Own erase commands: unknown (timed out)")
+        self.assertIsNone(text_view.own_erase({}))
 
     def test_drive_strings_cannot_drive_the_terminal(self):
         rep = {"version": "x", "machine": {}, "machine_warnings": [], "hidden_removable": [],

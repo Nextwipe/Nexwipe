@@ -9,6 +9,8 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-11
+- Each drive's card now shows which **built-in erase commands** the drive has (for example "NVMe Format (user data)").
+  This only reads the drive; it is the first step of part 4 (the drive erasing itself).
 - **Third real wipe on the Dell: Erased**, result saved, and the heat pause
   dropped from 15–19 minutes to 1 minute. The overwrite wiping (part 3) is finished and proven on a real laptop.
 

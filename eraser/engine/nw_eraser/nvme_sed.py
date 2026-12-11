@@ -33,6 +33,19 @@ def parse_id_ctrl(js: dict) -> Optional[dict]:
         return None
 
 
+def parse_fw_support_nvme(js: dict) -> Optional[dict]:
+    """Built-in erase commands (read-only check): OACS bit 1 Format; FNA bit 2 crypto Format, bit 0 Format hits every
+    namespace; SANICAP bit 0 crypto, bit 1 block, bit 2 overwrite. TCG crypto erase stays off until a lab drive proves it."""
+    try:
+        oacs, fna, sani = int(js["oacs"]), int(js["fna"]), int(js["sanicap"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    fmt = bool(oacs & 0x2)
+    return {"nf_ude": fmt, "nf_ce": fmt and bool(fna & 0x4), "san_be": bool(sani & 0x2), "san_ce": bool(sani & 0x1),
+            "san_ow": bool(sani & 0x4), "se": False, "ese": False, "tcg_ce": False,
+            "format_all_namespaces": bool(fna & 0x1)}
+
+
 def parse_regs(js: Optional[dict]) -> Optional[dict]:
     """Controller CAP register bit 45 (BPS): boot partitions supported."""
     if not js or "cap" not in js:
@@ -71,6 +84,8 @@ def nvme_extras(disk: str, run, block_devs: list) -> dict:
     raw, why = run(["nvme", "id-ctrl", f"/dev/{ctrl}", "-o", "json"])
     areas = None if why else parse_id_ctrl(_json(raw) or {})
     out = {"areas": v(areas, "nvme id-ctrl") if areas else unknown(why or "unrecognised nvme output")}
+    fw = None if why else parse_fw_support_nvme(_json(raw) or {})
+    out["firmware_support"] = v(fw, "nvme id-ctrl") if fw else unknown(why or "unrecognised nvme output")
     out["namespaces"] = namespaces(ctrl, block_devs, run)
 
     raw, why = run(["nvme", "show-regs", f"/dev/{ctrl}", "-o", "json"])

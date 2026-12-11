@@ -28,6 +28,38 @@ def words_with(w128=0, w82=0x0002):
     return w
 
 
+def fw_words(w82=0x0002, w128=0, w89=0, w90=0, w59=0):
+    w = words_with(w128, w82)
+    w[89], w[90], w[59] = w89, w90, w59
+    return w
+
+
+class FirmwareSupportTest(unittest.TestCase):
+    """Which built-in erase commands a SATA drive has, from the IDENTIFY words (read-only)."""
+
+    def test_ata_support_words(self):
+        p = ata.parse_fw_support_ata(fw_words(w128=0x0021, w89=0x8010, w90=0, w59=0xF000))
+        self.assertEqual(p, {"nf_ude": False, "nf_ce": False, "se": True, "ese": True, "san_be": True, "san_ce": True,
+                             "san_ow": True, "tcg_ce": False, "security_enabled": False, "locked": False,
+                             "frozen": False, "se_minutes": 32, "ese_minutes": None})
+
+    def test_short_time_format(self):
+        self.assertEqual(ata.parse_fw_support_ata(fw_words(w89=0x0005))["se_minutes"], 10)
+
+    def test_frozen_and_locked(self):
+        p = ata.parse_fw_support_ata(fw_words(w128=0x0006))
+        self.assertEqual((p["se"], p["locked"], p["security_enabled"]), (False, True, True))
+        self.assertTrue(ata.parse_fw_support_ata(fw_words(w128=0x0008))["frozen"])
+
+    def test_no_security(self):
+        p = ata.parse_fw_support_ata(fw_words(w82=0, w128=0x0021))
+        self.assertFalse(p["se"] or p["ese"])
+
+    def test_sanitize_bits_need_feature_set(self):
+        p = ata.parse_fw_support_ata(fw_words(w59=0xE000))  # bit 12 (sanitize feature set) missing
+        self.assertFalse(p["san_be"] or p["san_ce"] or p["san_ow"])
+
+
 class ParseTest(unittest.TestCase):
     def test_hpa_detected(self):
         self.assertEqual(ata.parse_hdparm_n(fx("hdparm-N-hpa.txt")), {"current": 976771055, "native": 976773168, "hpa": True})
