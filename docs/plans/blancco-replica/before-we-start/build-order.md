@@ -15,8 +15,8 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   **Erased** both times (HMG IS5 Lower, 100% then 1% checked). Heat pause worked (15–19 min). Evidence:
   [`eraser/tests/lab/2026-12-10-dell-inspiron-3585-first-wipe.md`](../../../../eraser/tests/lab/2026-12-10-dell-inspiron-3585-first-wipe.md).
   Test serials now go in `nexwipe-lab-serials.txt` on the flashed stick (never in git; repo is public).
-- Last lab build `23c68dc` (slow-start fixes, "test list empty" label, NVMe heat limit from WCTEMP): **one confirming
-  wipe pending**. Branch `eraser-m1-boot-detect`, not on `main` yet.
+- Lab build `23c68dc` (slow-start fixes, "test list empty" label, NVMe heat limit from WCTEMP) confirmed by a third
+  wipe on 2026-12-11: **Erased**, result saved, heat pause 1 min (was 15–19). **Part 3 closed.** Branch `eraser-m1-boot-detect`, not on `main` yet.
 - **Next: part 4** (firmware erase commands) in a new session. Part 2 still waits for a SATA laptop.
 
 ## Where we were (2026-12-01)

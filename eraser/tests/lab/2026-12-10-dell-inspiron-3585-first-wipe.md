@@ -45,3 +45,14 @@ disposable (OEM key in firmware, owner reinstalls later).
 - Likely common cause of both start-up problems: the stick's sections not mounted in time (10 s device wait,
   mounted once). Fix in next build: 30 s wait, list re-read on every request, "LAB BUILD · test list empty" banner,
   NVMe pause limit = drive's WCTEMP − 3 °C, diagnostic log lists saved results.
+
+## Run 3 wipe (image 23c68dc, 2026-12-11) — PASS, part 3 closed
+- Start-up: owner did not report needing a restart (to confirm).
+- HMG IS5 Lower, 1% check: **Erased**. "Paused 1.0 min to let the drive cool down" (was 15–19 min with the fixed 65 °C
+  limit; the drive's own warning temperature is now used). No "could not be saved" notes: progress + result saved.
+- Laptop ran on battery (97%, not on charger) — the wipe was unaffected.
+
+## For part 4 (from this test)
+- INFO "Could not check NVMe boot partitions (blocked by the system)" and "Could not read self-encrypting drive state:
+  exit 136: NVME Security Command Error:16386": make both checks work (firmware erase needs them) and word the notes
+  plainly ("this drive does not report self-encryption") instead of raw error codes.

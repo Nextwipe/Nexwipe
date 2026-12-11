@@ -4,9 +4,13 @@ Plain-language record of what changed, for sharing with the client. Newest first
 detail is in the git history and in `eraser/tests/lab/`. Add a line here with every eraser change.
 
 **Where it stands:** the normal eraser stick starts a laptop and shows its drives with health and warnings; it cannot
-erase. A separate **lab stick** can now erase from the laptop screen, but only test drives whose serial is on its list
-(the list starts empty). It still needs its first real-drive test on a spare drive. The full report (part 5), the
+erase. A separate **lab stick** erases from the laptop screen, but only test drives whose serial is on its list; it has
+wiped a real laptop SSD three times (Erased each time). The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
+
+## 2026-12-11
+- **Third real wipe on the Dell: Erased**, result saved, and the heat pause
+  dropped from 15–19 minutes to 1 minute. The overwrite wiping (part 3) is finished and proven on a real laptop.
 
 ## 2026-12-10
 - **Second real wipe on the Dell: Erased, and the result and progress were saved to the stick this time.**
