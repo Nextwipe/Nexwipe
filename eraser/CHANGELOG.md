@@ -9,6 +9,9 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-11
+- Lab stick: the commands that make an **NVMe drive erase itself** (Format and Sanitize) are written and tested on a
+  pretend drive. They refuse a drive with extra sections nobody asked to erase, and stop with a plain reason if the drive
+  takes too long. They cannot be started from the screen yet.
 - Each drive's card now shows which **built-in erase commands** the drive has (for example "NVMe Format (user data)").
   This only reads the drive; it is the first step of part 4 (the drive erasing itself).
 - **Third real wipe on the Dell: Erased**, result saved, and the heat pause
