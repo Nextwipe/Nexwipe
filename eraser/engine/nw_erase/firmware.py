@@ -1,9 +1,12 @@
-"""Part 4: the drive's own erase commands (lab image only). NVMe here; SATA follows in step 4.4.
+"""Part 4: the drive's own erase commands (lab image only): NVMe and SATA.
 
 Design: docs/superpowers/specs/2026-12-11-eraser-m1-part4-firmware-erase-design.md. Plan:
 docs/plans/blancco-replica/09-erasure-standards/firmware-commands.md. Command options checked against the nvme-cli
 2.13 source (Debian trixie, the stick's version): `format` without --force keeps nvme-cli's refusal of a namespace in
 use (it only adds a 10 s wait); `sanitize` never asks; `sanitize-log --raw-binary` gives the log page itself.
+hdparm options checked against the hdparm 9.65 source (Debian trixie): Secure Erase waits up to its own limit
+(drive estimate x2 + 60 min, or 1 s per 30 MiB + 30 min), so ours is longer and never kills it mid-erase; sanitize
+overwrite defaults to 16 passes, so one pass is asked for; sanitize status is printed as "SDn ..." state lines.
 Every command is shape-checked below, logged, and a failure raises FirmwareFailed with the plan's plain message.
 """
 import re
@@ -26,6 +29,15 @@ SHAPES = [
     re.compile(rf"nvme sanitize {_CTRL} --sanact=3 --owpass=1 --ovrpat=0"),
     re.compile(rf"nvme sanitize-log {_CTRL} --raw-binary"),
     re.compile(rf"nvme list-ns {_CTRL} -o json"),
+]
+_SD = r"/dev/sd[a-z]{1,2}"
+PASSWORD = "NexWipe"   # temporary ATA password; named on screen whenever it might be left on a drive
+SHAPES += [
+    re.compile(rf"hdparm -I {_SD}"),
+    re.compile(rf"hdparm --user-master u --security-(set-pass|erase|erase-enhanced|disable|unlock) {PASSWORD} {_SD}"),
+    re.compile(rf"hdparm --yes-i-know-what-i-am-doing --sanitize-(block-erase|crypto-scramble) {_SD}"),
+    re.compile(rf"hdparm --yes-i-know-what-i-am-doing --sanitize-overwrite-passes 1 --sanitize-overwrite hex:00000000 {_SD}"),
+    re.compile(rf"hdparm --sanitize-status {_SD}"),
 ]
 
 # key -> plain name, failure message (plan "Failure messages"), interface
@@ -152,3 +164,115 @@ def run_nvme(key: str, ns: str, run, log: list, clock=time.monotonic, sleep=time
             done(1, why)
             raise FirmwareFailed(f"{fail}: {why}")
         sleep(poll)
+
+
+# ------------------------------------------------------------------ SATA (hdparm)
+def ata_security_state(text: str) -> dict | None:
+    """Security block of `hdparm -I`: each state is printed as "\tnot\t<name>" or "\t\t<name>" (identify.c)."""
+    if "Security:" not in (text or ""):
+        return None
+    block = text.split("Security:", 1)[1]
+    out = {}
+    for name in ("enabled", "locked", "frozen"):
+        m = re.search(rf"^\t(not)?\t{name}\s*$", block, re.M)
+        if not m:
+            return None
+        out[name] = m.group(1) is None
+    return out
+
+
+def ata_erase_limit(minutes, size_bytes: int) -> int:
+    """Seconds to wait for Secure Erase: hdparm's own limit (larger of drive estimate x2 + 60 min, when given, and
+    1 s per 30 MiB + 30 min) plus 10 min, so hdparm always gives up first and is never killed mid-erase."""
+    estimate = size_bytes // (512 * 2048 * 30) + 1800
+    return max((minutes + 60) * 60 if minutes else 0, estimate) + 600
+
+
+def _state(dev: str, run, why_prefix: str) -> dict:
+    out, why, _ = run(["hdparm", "-I", f"/dev/{dev}"], 30)
+    st = None if why else ata_security_state(out)
+    if st is None:
+        raise FirmwareFailed(f"{why_prefix}: could not read the drive's lock state ({why or 'unrecognised answer'})")
+    return st
+
+
+def _sec(dev: str, action: str) -> list:
+    return ["hdparm", "--user-master", "u", f"--security-{action}", PASSWORD, f"/dev/{dev}"]
+
+
+def _secure_erase(key, dev, run, log, size_bytes, minutes):
+    name, fail = COMMANDS[key]["name"], COMMANDS[key]["failure"]
+    e = {"step": f"{name}: set temporary password", "command": " ".join(_sec(dev, "set-pass")), "start": time.time()}
+    _, why, rc = run(_sec(dev, "set-pass"), 30)
+    log.append({**e, "end": time.time(), "exit": rc, "error": why})
+    if why:
+        raise FirmwareFailed(f"{fail}: the temporary password could not be set ({why})")
+    argv = _sec(dev, "erase-enhanced" if key == "ese" else "erase")
+    _, erase_why = _logged(log, key, argv, run, ata_erase_limit(minutes, size_bytes))
+    # The drive removes the password itself after a good erase; make sure, and remove it if it is still there.
+    st = _state(dev, run, fail)
+    if st["enabled"]:
+        _, why = _logged(log, key, _sec(dev, "disable"), run, 30)
+        log[-1]["step"] = f"{name}: remove temporary password"
+        st = _state(dev, run, fail)
+        if st["enabled"]:
+            raise FirmwareFailed(f"{fail}: Drive is locked with password {PASSWORD} ({erase_why or why or 'still set'})")
+    if erase_why:
+        raise FirmwareFailed(f"{fail}: {erase_why}")
+
+
+def _ata_sanitize(key, dev, run, log, size_bytes, clock, sleep, poll, progress):
+    fail = COMMANDS[key]["failure"]
+    opts = {"san_be": ["--sanitize-block-erase"], "san_ce": ["--sanitize-crypto-scramble"],
+            "san_ow": ["--sanitize-overwrite-passes", "1", "--sanitize-overwrite", "hex:00000000"]}[key]
+    _, why = _logged(log, key, ["hdparm", "--yes-i-know-what-i-am-doing", *opts, f"/dev/{dev}"], run, 60)
+    if why:
+        raise FirmwareFailed(f"{fail}: {why}")
+    argv, start, polls = ["hdparm", "--sanitize-status", f"/dev/{dev}"], clock(), 0
+    limit = size_bytes // (512 * 2048 * 30) + 1800 + 600   # ATA sanitize gives no estimate; hdparm's rule + 10 min
+
+    def done(rc, why=None):
+        log.append({"step": f"{COMMANDS[key]['name']}: progress", "command": " ".join(argv), "polls": polls,
+                    "seconds": round(clock() - start), "exit": rc, "error": why})
+
+    while True:
+        out, why, _ = run(argv, 30)
+        polls += 1
+        if why:
+            reason = ("the drive reported the erase as failed" if re.search(r"unsuccessful|SD3", why)
+                      else f"progress could not be read ({why})")
+            done(1, reason)
+            raise FirmwareFailed(f"{fail}: {reason}")
+        if "In Process" in out:
+            m = re.search(r"Progress: 0x([0-9a-fA-F]+)", out)
+            if progress and m:
+                progress(int(m.group(1), 16) / 0xFFFF)
+        elif "Completed Without Error" in out:
+            return done(0)
+        else:
+            done(1, "drive stopped without reporting success")
+            raise FirmwareFailed(f"{fail}: the drive stopped without reporting success")
+        if clock() - start >= limit:
+            done(1, "did not finish in time")
+            raise FirmwareFailed(f"{fail}: did not finish in time ({round(limit / 60)} min)")
+        sleep(poll)
+
+
+def run_ata(key: str, dev: str, run, log: list, size_bytes: int, minutes=None, sleepwake=None,
+            clock=time.monotonic, sleep=time.sleep, poll: int = POLL, progress=None) -> None:
+    """Run one SATA erase command on dev (e.g. "sda") and wait for it. minutes = the drive's own Secure Erase estimate
+    (support check). A frozen drive gets one sleep-wake (part 2) first. Raises FirmwareFailed."""
+    if key not in ("se", "ese", "san_be", "san_ce", "san_ow"):
+        raise Refused(f"{key} is not a SATA erase command")
+    fail = COMMANDS[key]["failure"]
+    st = _state(dev, run, fail)
+    if st["frozen"] and sleepwake:
+        sleepwake()
+        st = _state(dev, run, fail)
+    if st["frozen"]:
+        raise FirmwareFailed(f"{fail}: the drive is frozen (locked against erase commands) and a short sleep did not free it")
+    if key in ("se", "ese"):
+        if st["locked"] or st["enabled"]:
+            raise FirmwareFailed(f"{fail}: the drive already has a password; remove it before erasing")
+        return _secure_erase(key, dev, run, log, size_bytes, minutes)
+    return _ata_sanitize(key, dev, run, log, size_bytes, clock, sleep, poll, progress)

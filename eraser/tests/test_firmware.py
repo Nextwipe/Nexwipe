@@ -141,5 +141,135 @@ class Shapes(unittest.TestCase):
             F.run_nvme("se", "nvme0n1", Fake(), [])
 
 
+def hdparm_i(enabled=False, locked=False, frozen=False):
+    """The Security block of `hdparm -I` as hdparm 9.65 prints it (identify.c: "\tnot\t" or "\t\t" + name)."""
+    flag = lambda on, name: f"\t{'' if on else 'not'}\t{name}"  # noqa: E731
+    return "\n".join(["Security: ", "\tMaster password revision code = 65534", "\t\tsupported",
+                      flag(enabled, "enabled"), flag(locked, "locked"), flag(frozen, "frozen"),
+                      "\tnot\texpired: security count", "\t\tsupported: enhanced erase",
+                      "\t2min for SECURITY ERASE UNIT. 2min for ENHANCED SECURITY ERASE UNIT.", "Logical Unit WWN Device Identifier: 5002538e40000000", ""])
+
+
+IDLE_OK = "\nSanitize status:\n    State:    SD0 Sanitize Idle\n    Last Sanitize Operation Completed Without Error\n"
+RUNNING = "\nSanitize status:\n    State:    SD2 Sanitize operation In Process\n    Progress: 0x4000 (25%)\n"
+
+
+class FakeAta:
+    """Fake firmware.run for hdparm: -I answers come from a list (state over time); other commands by option."""
+
+    def __init__(self, states, answers=None, status=()):
+        self.argv, self.states, self.answers, self.status = [], list(states), answers or {}, list(status)
+
+    def __call__(self, argv, timeout, binary=False):
+        F.check(argv)
+        self.argv.append(" ".join(argv))
+        if argv[1] == "-I":
+            return self.states.pop(0), None, 0
+        if argv[1] == "--sanitize-status":
+            return self.status.pop(0)
+        opt = next(a for a in argv[1:] if a.startswith("--") and a not in ("--user-master", "--yes-i-know-what-i-am-doing"))
+        return self.answers.get(opt, ("", None, 0))
+
+
+SIZE = 500 * 10 ** 9
+
+
+class AtaSecureErase(unittest.TestCase):
+    def test_se_sequence(self):
+        run, log = FakeAta([hdparm_i(), hdparm_i()]), []
+        F.run_ata("se", "sda", run, log, SIZE)
+        self.assertEqual(run.argv, ["hdparm -I /dev/sda",
+                                    "hdparm --user-master u --security-set-pass NexWipe /dev/sda",
+                                    "hdparm --user-master u --security-erase NexWipe /dev/sda",
+                                    "hdparm -I /dev/sda"])
+        self.assertEqual([e["step"] for e in log], ["Secure Erase: set temporary password", "Secure Erase"])
+
+    def test_ese_uses_enhanced(self):
+        run = FakeAta([hdparm_i(), hdparm_i()])
+        F.run_ata("ese", "sda", run, [], SIZE)
+        self.assertIn("hdparm --user-master u --security-erase-enhanced NexWipe /dev/sda", run.argv)
+
+    def test_password_left_then_disabled(self):
+        run, log = FakeAta([hdparm_i(), hdparm_i(enabled=True), hdparm_i()]), []
+        F.run_ata("se", "sda", run, log, SIZE)
+        self.assertIn("hdparm --user-master u --security-disable NexWipe /dev/sda", run.argv)
+
+    def test_password_stuck(self):
+        run = FakeAta([hdparm_i(), hdparm_i(enabled=True), hdparm_i(enabled=True)],
+                      {"--security-disable": ("", "hdparm exit 5: Input/output error", 5)})
+        with self.assertRaises(F.FirmwareFailed) as e:
+            F.run_ata("se", "sda", run, [], SIZE)
+        self.assertIn("password NexWipe", str(e.exception))
+
+    def test_erase_fails_password_removed(self):
+        run = FakeAta([hdparm_i(), hdparm_i(enabled=True), hdparm_i()],
+                      {"--security-erase": ("", "hdparm exit 5: Input/output error", 5)})
+        with self.assertRaises(F.FirmwareFailed) as e:
+            F.run_ata("se", "sda", run, [], SIZE)
+        self.assertIn("Drive's secure erase failed", str(e.exception))
+        self.assertNotIn("NexWipe", str(e.exception))   # the password was removed again
+        self.assertIn("hdparm --user-master u --security-disable NexWipe /dev/sda", run.argv)
+
+    def test_someone_elses_password_refused(self):
+        run = FakeAta([hdparm_i(enabled=True)])
+        with self.assertRaises(F.FirmwareFailed) as e:
+            F.run_ata("se", "sda", run, [], SIZE)
+        self.assertIn("already has a password", str(e.exception))
+        self.assertEqual(len(run.argv), 1)
+
+    def test_frozen_sleepwake_once(self):
+        calls = []
+        run = FakeAta([hdparm_i(frozen=True), hdparm_i(), hdparm_i()])
+        F.run_ata("se", "sda", run, [], SIZE, sleepwake=lambda: calls.append(1) or [])
+        self.assertEqual(len(calls), 1)
+
+    def test_still_frozen_sends_nothing(self):
+        run = FakeAta([hdparm_i(frozen=True), hdparm_i(frozen=True)])
+        with self.assertRaises(F.FirmwareFailed) as e:
+            F.run_ata("se", "sda", run, [], SIZE, sleepwake=lambda: [])
+        self.assertIn("frozen", str(e.exception))
+        self.assertFalse([a for a in run.argv if "--security" in a])
+
+    def test_erase_wait_longer_than_hdparms_own(self):
+        """Never kill hdparm mid-erase: our wait must exceed hdparm's own limit (estimate x2 + 60 min, hdparm.c)."""
+        self.assertEqual(F.ata_erase_limit(2, SIZE), (2 + 60) * 60 + 600 if (2 + 60) * 60 > SIZE // (2048 * 512 * 30) + 1800
+                         else SIZE // (2048 * 512 * 30) + 1800 + 600)
+        self.assertGreater(F.ata_erase_limit(None, 2 * 10 ** 12), 18 * 3600)
+
+
+class AtaSanitize(unittest.TestCase):
+    def test_block_erase_polls(self):
+        c = Clock()
+        run = FakeAta([hdparm_i()], status=[(RUNNING, None, 0), (RUNNING, None, 0), (IDLE_OK, None, 0)])
+        log = []
+        F.run_ata("san_be", "sda", run, log, SIZE, clock=c, sleep=c.sleep)
+        self.assertIn("hdparm --yes-i-know-what-i-am-doing --sanitize-block-erase /dev/sda", run.argv)
+        self.assertEqual(run.argv.count("hdparm --sanitize-status /dev/sda"), 3)
+        self.assertEqual(log[-1]["exit"], 0)
+
+    def test_overwrite_one_pass(self):
+        run = FakeAta([hdparm_i()], status=[(IDLE_OK, None, 0)])
+        F.run_ata("san_ow", "sda", run, [], SIZE, clock=Clock(), sleep=lambda s: None)
+        self.assertIn("hdparm --yes-i-know-what-i-am-doing --sanitize-overwrite-passes 1 --sanitize-overwrite hex:00000000 /dev/sda",
+                      run.argv)
+
+    def test_sanitize_failed(self):
+        failed = ("", "hdparm exit 5: SANITIZE device error reason: Last Sanitize Command completed unsuccessfully", 5)
+        run = FakeAta([hdparm_i()], status=[(RUNNING, None, 0), failed])
+        with self.assertRaises(F.FirmwareFailed) as e:
+            F.run_ata("san_ce", "sda", run, [], SIZE, clock=Clock(), sleep=lambda s: None)
+        self.assertIn("Drive's cryptographic erase failed", str(e.exception))
+
+    def test_idle_without_success_is_failure(self):
+        run = FakeAta([hdparm_i()], status=[("\nSanitize status:\n    State:    SD0 Sanitize Idle\n", None, 0)])
+        with self.assertRaises(F.FirmwareFailed):
+            F.run_ata("san_be", "sda", run, [], SIZE, clock=Clock(), sleep=lambda s: None)
+
+    def test_security_state_parse(self):
+        self.assertEqual(F.ata_security_state(hdparm_i(enabled=True, frozen=True)),
+                         {"enabled": True, "locked": False, "frozen": True})
+        self.assertIsNone(F.ata_security_state("no security block here"))
+
+
 if __name__ == "__main__":
     unittest.main()
