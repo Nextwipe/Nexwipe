@@ -27,6 +27,10 @@ class Fake:
         self.argv.append(" ".join(argv))
         if argv[1] == "sanitize-log":
             return self.logs.pop(0), None, 0
+        if argv[1] == "id-ns" and "id-ns" not in self.answers:
+            return json.dumps({"flbas": 0}), None, 0
+        if argv[1] == "list-ns" and "-a" in argv:
+            return self.answers.get("list-ns -a", ("", "exit 1: no message", 1))   # like the real Dell
         return self.answers.get(argv[1], ("", None, 0))
 
 
@@ -45,14 +49,28 @@ class NvmeFormat(unittest.TestCase):
     def test_format_ude_argv(self):
         run, log = Fake(), []
         F.run_nvme("nf_ude", "nvme0n1", run, log)
-        self.assertEqual(run.argv, ["nvme format /dev/nvme0n1 --ses=1 --timeout=3600000"])
+        self.assertEqual(run.argv, ["nvme id-ns /dev/nvme0n1 -o json",
+                                    "nvme format /dev/nvme0n1 --lbaf=0 --ses=1 --timeout=3600000"])
         self.assertEqual((log[0]["step"], log[0]["exit"], log[0]["command"]),
-                         ("NVMe Format (user data)", 0, "nvme format /dev/nvme0n1 --ses=1 --timeout=3600000"))
+                         ("NVMe Format (user data)", 0, "nvme format /dev/nvme0n1 --lbaf=0 --ses=1 --timeout=3600000"))
+
+    def test_format_keeps_current_sector_format(self):
+        """nvme-cli switches to format 0 when the drive formats all namespaces (FNA bit 0, as on the Dell)."""
+        for flbas, lbaf in ((0x01, 1), (0x21, 17), (0x10, 0)):
+            run = Fake({"id-ns": (json.dumps({"flbas": flbas}), None, 0)})
+            F.run_nvme("nf_ude", "nvme0n1", run, [])
+            self.assertIn(f"--lbaf={lbaf} ", run.argv[-1])
+
+    def test_format_refused_when_format_unreadable(self):
+        run = Fake({"id-ns": ("", "exit 1", 1)})
+        with self.assertRaises(F.FirmwareFailed):
+            F.run_nvme("nf_ude", "nvme0n1", run, [])
+        self.assertFalse([a for a in run.argv if " format " in a])
 
     def test_format_crypto_uses_ses2(self):
         run = Fake()
         F.run_nvme("nf_ce", "nvme0n1", run, [])
-        self.assertIn("--ses=2", run.argv[0])
+        self.assertIn("--ses=2", run.argv[-1])
 
     def test_format_failure_message(self):
         run, log = Fake({"format": ("", "nvme exit 1: NVMe status: Invalid Field", 1)}), []
@@ -120,6 +138,11 @@ class Controller(unittest.TestCase):
     def test_other_namespace_refused(self):
         why = F.nvme_controller_ok("nvme0n1", {"nvme0n1"}, self.ns([1, 2]))
         self.assertIn("nvme0n2", why)
+
+    def test_hidden_allocated_section_refused(self):
+        run = self.ns([1])
+        run.answers["list-ns -a"] = (json.dumps({"nsid_list": [{"nsid": 1}, {"nsid": 2}]}), None, 0)
+        self.assertIn("hidden sections", F.nvme_controller_ok("nvme0n1", {"nvme0n1"}, run))
 
     def test_unreadable_list_refused(self):
         run = Fake({"list-ns": ("", "nvme exit 1", 1)})
@@ -210,6 +233,22 @@ class AtaSecureErase(unittest.TestCase):
         self.assertNotIn("NexWipe", str(e.exception))   # the password was removed again
         self.assertIn("hdparm --user-master u --security-disable NexWipe /dev/sda", run.argv)
 
+    def test_set_pass_late_answer_password_removed(self):
+        """set-pass reported an error but the drive took the password: it is removed, no erase is sent."""
+        run = FakeAta([hdparm_i(), hdparm_i(enabled=True), hdparm_i()],
+                      {"--security-set-pass": ("", "hdparm timed out", -1)})
+        with self.assertRaises(F.FirmwareFailed) as e:
+            F.run_ata("se", "sda", run, [], SIZE)
+        self.assertIn("could not be set", str(e.exception))
+        self.assertIn("hdparm --user-master u --security-disable NexWipe /dev/sda", run.argv)
+        self.assertFalse([a for a in run.argv if "--security-erase" in a])
+
+    def test_state_unreadable_after_erase_names_password(self):
+        run = FakeAta([hdparm_i(), "garbage"])
+        with self.assertRaises(F.FirmwareFailed) as e:
+            F.run_ata("se", "sda", run, [], SIZE)
+        self.assertIn("may be locked with password NexWipe", str(e.exception))
+
     def test_someone_elses_password_refused(self):
         run = FakeAta([hdparm_i(enabled=True)])
         with self.assertRaises(F.FirmwareFailed) as e:
@@ -232,9 +271,11 @@ class AtaSecureErase(unittest.TestCase):
 
     def test_erase_wait_longer_than_hdparms_own(self):
         """Never kill hdparm mid-erase: our wait must exceed hdparm's own limit (estimate x2 + 60 min, hdparm.c)."""
-        self.assertEqual(F.ata_erase_limit(2, SIZE), (2 + 60) * 60 + 600 if (2 + 60) * 60 > SIZE // (2048 * 512 * 30) + 1800
-                         else SIZE // (2048 * 512 * 30) + 1800 + 600)
+        self.assertEqual(F.ata_erase_limit(2, SIZE), SIZE // (2048 * 512 * 30) + 1800 + 600)
         self.assertGreater(F.ata_erase_limit(None, 2 * 10 ** 12), 18 * 3600)
+        self.assertGreater(F.ata_erase_limit(510, SIZE), (508 + 90) * 60)        # hdparm: word 89 = 0xFF
+        self.assertGreater(F.ata_erase_limit(65534, SIZE), (65532 + 90) * 60)    # hdparm: 0x7FFF
+        self.assertGreaterEqual(F.ata_erase_limit(None, 0), 12 * 3600)
 
 
 class AtaSanitize(unittest.TestCase):
@@ -287,6 +328,10 @@ class Recover(unittest.TestCase):
     def test_sata_password_stuck_named(self):
         run = FakeAta([hdparm_i(enabled=True), hdparm_i(enabled=True)], {"--security-disable": ("", "exit 5", 5)})
         self.assertIn("still locked with password NexWipe", F.recover("sata_ssd", "sda", run, [])[0])
+
+    def test_nvme_unreadable_status_not_called_finished(self):
+        run = Fake(logs=[b"bad"])
+        self.assertIn("Could not read", F.recover("nvme", "nvme0n1", run, [])[0])
 
     def test_nvme_waits_for_restarted_sanitize(self):
         c = Clock()

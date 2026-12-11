@@ -68,7 +68,8 @@ def parse_fw_support_ata(words: list) -> dict:
     return {"nf_ude": False, "nf_ce": False, "se": se, "ese": se and bool(w128 & 0x0020),
             "san_be": san and bool(w59 & 0x8000), "san_ce": san and bool(w59 & 0x2000), "san_ow": san and bool(w59 & 0x4000),
             "tcg_ce": False, "security_enabled": sec and bool(w128 & 0x0002), "locked": locked,
-            "frozen": sec and bool(w128 & 0x0008), "se_minutes": _minutes(words[89]) if sec else None,
+            "frozen": sec and bool(w128 & 0x0008), "spins": 0x0401 <= words[217] <= 0xFFFE,  # word 217: rpm
+            "se_minutes": _minutes(words[89]) if sec else None,
             "ese_minutes": _minutes(words[90]) if sec else None}
 
 

@@ -238,7 +238,7 @@ class LabServer(Lab):
 
 
 FW_DRIVE = {**DRIVE, "interface": "sata_hdd", "transport": "sata",
-            "firmware_support": {"value": {"se": True, "ese": False}, "source": "test"}}
+            "firmware_support": {"value": {"se": True, "ese": False, "spins": True}, "source": "test"}}
 
 
 def power(root, *supplies):
@@ -281,6 +281,42 @@ class FirmwareJobs(Lab):
         self.assertEqual((r["result"], r["level"]), ("Erased", "Purge"), r)
         self.assertEqual(self.calls, ["se"])
         self.assertEqual(self.content(), b"\0" * len(SECRET))
+
+    def test_real_unlock_failure_wording_stops_a_method(self):
+        """unlock.py words a failed removal "...: data there may remain." - a firmware method must stop on it."""
+        note = "HPA hidden-area removal failed (optional step): data there may remain."
+        jobs = self.fw_jobs(unlocker=lambda name, transport, log, may_sleep=True: [note])
+        done = self.wait_done(jobs, self.start(jobs)["id"])
+        self.assertEqual(done["result"]["result"], "Not erased")
+        self.assertIn("Hidden areas could not be removed", done["result"]["reason"])
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.content(), SECRET)
+
+    def test_no_sleep_while_another_drive_is_erased(self):
+        t = self.tmp.name
+        with open(os.path.join(t, "dev", "sdy"), "wb") as f:
+            f.write(SECRET)
+        os.symlink("../dev/sdy", os.path.join(t, "by-id", "ata-Other_SSD_LAB456"))
+        os.makedirs(os.path.join(t, "sys", "sdy"))
+        with open(os.path.join(t, "sys", "sdy", "removable"), "w") as f:
+            f.write("0\n")
+        gate, slept = threading.Event(), []
+
+        def fw_for(drive, sleepwake=None, **_):
+            def fw(key, log):
+                sleepwake()   # the drive is frozen: it asks for a sleep-wake
+            return fw
+        jobs = self.jobs(lab=("LAB123", "LAB456"), root=t, fw_for=fw_for, sleepwake=lambda: slept.append(1) or [],
+                         runner=lambda *a, **k: (gate.wait(5), wipe.run(*a, **k))[1])
+        first = jobs.start(DRIVE, "hmg_is5_lower", 1, "ERASE", serial_seen="LAB123")
+        other = {**FW_DRIVE, "id": "d2", "name": "sdy", "serial": "LAB456"}
+        second = jobs.start(other, "nist_purge", 1, "ERASE", serial_seen="LAB456")
+        done = self.wait_done(jobs, second["id"])
+        gate.set()
+        self.wait_done(jobs, first["id"])
+        self.assertEqual(slept, [])
+        self.assertEqual(done["result"]["result"], "Not erased")
+        self.assertIn("erase this drive on its own", done["result"]["reason"])
 
     def test_method_refused_when_unsupported(self):
         bare = {**FW_DRIVE, "firmware_support": {"value": {}, "source": "test"}}

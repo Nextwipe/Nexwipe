@@ -136,8 +136,35 @@ class Methods(unittest.TestCase):
         self.assertEqual((r["result"], r["level"], self.used), ("Erased", "Clear", []))
 
     def test_hdd_purge_by_enhanced_secure_erase(self):
-        r = self.run_m("nist_purge", drive("sata_hdd", ese=True, se=True), hidden=lambda: [])
+        r = self.run_m("nist_purge", drive("sata_hdd", ese=True, se=True, spins=True), hidden=lambda: [])
         self.assertEqual((r["level"], self.used), ("Purge", ["ese"]))
+
+    def test_ssd_listed_as_hdd_gets_clear_not_purge(self):
+        """An SSD that leaves its spin speed blank is listed as a hard disk; its Secure Erase is still only Clear."""
+        r = self.run_m("nist_purge", drive("sata_hdd", ese=True), hidden=lambda: [])
+        self.assertEqual((r["result"], r["level"]), ("Erased", "Clear"))
+
+    def test_hidden_area_removed_makes_drive_larger(self):
+        def hidden():
+            with open(self.path, "ab") as f:
+                f.write((b"HIDDEN AREA " * (BLOCK // 12)).ljust(BLOCK, b"."))
+            return []
+
+        def fw(key, log):
+            with open(self.path, "r+b") as f:
+                f.write(b"\0" * os.path.getsize(self.path))
+        r = self.run_m("nist_purge", drive("sata_ssd", san_be=True), fw=fw, hidden=hidden)
+        self.assertEqual(r["result"], "Erased", r["reason"])
+        self.assertEqual(r["size_bytes"], os.path.getsize(self.path))
+
+    def test_password_failure_keeps_power_cut_note(self):
+        inflight = self.path + ".inflight"
+
+        def fw(key, log):
+            raise FirmwareFailed("Drive's secure erase failed: Drive is locked with password NexWipe (exit 5)")
+        self.run_m("nist_clear", drive("sata_ssd", se=True), fw=fw, hidden=lambda: [], inflight_path=inflight)
+        self.assertTrue(os.path.exists(inflight))   # the next job removes the password first
+        os.remove(inflight)
 
     def test_chains_follow_plan_order(self):
         self.assertEqual(M.CHAINS[("nist_purge", "nvme")], ["nf_ude", "san_be", "tcg_ce", "nf_ce", "san_ce", "san_ow"])

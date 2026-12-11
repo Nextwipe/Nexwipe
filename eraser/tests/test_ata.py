@@ -41,7 +41,13 @@ class FirmwareSupportTest(unittest.TestCase):
         p = ata.parse_fw_support_ata(fw_words(w128=0x0021, w89=0x8010, w90=0, w59=0xF000))
         self.assertEqual(p, {"nf_ude": False, "nf_ce": False, "se": True, "ese": True, "san_be": True, "san_ce": True,
                              "san_ow": True, "tcg_ce": False, "security_enabled": False, "locked": False,
-                             "frozen": False, "se_minutes": 32, "ese_minutes": None})
+                             "frozen": False, "spins": False, "se_minutes": 32, "ese_minutes": None})
+
+    def test_spin_speed_word_217(self):
+        w = fw_words()
+        for value, spins in ((0, False), (1, False), (5400, True), (0xFFFF, False)):
+            w[217] = value
+            self.assertEqual(ata.parse_fw_support_ata(w)["spins"], spins, value)
 
     def test_short_time_format(self):
         self.assertEqual(ata.parse_fw_support_ata(fw_words(w89=0x0005))["se_minutes"], 10)

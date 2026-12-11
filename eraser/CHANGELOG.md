@@ -9,6 +9,10 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-11
+- Safety review of part 4 before the Dell test; ten problems found and fixed. The important ones: a drive whose hidden
+  area could not be removed could still have been called Erased; the laptop could have been put to sleep while
+  another drive was erasing itself; an SSD that does not report its spin speed could have been rated Purge instead of
+  Clear; NVMe Format now keeps the drive's sector size; the temporary password is always named if it may still be set.
 - Lab stick screen: the **Purge methods and the NexWipe SSD method** can now be chosen for a test drive. Only methods
   the drive can actually run are offered. While the drive erases itself a red "Do not switch off" banner shows and
   Pause/Cancel are switched off; the laptop must be plugged in. A "Show what would happen" button lists the exact steps

@@ -277,7 +277,7 @@ class Jobs:
                                  control=control, state_path=self._path("resume", _safe_name(job["serial"]) + ".json"))
         except Exception as e:  # noqa: BLE001 - never Erased; the reason is shown
             result = {"result": "Not erased", "reason": f"Engine error: {e}"[:300], "notes": []}
-        self._finish(job, result, unlock_notes, unlock_log)
+        self._finish(job, result, unlock_notes, recover_log + unlock_log)
 
     def _run_method(self, job, control, standard, verify_pct, drive, inflight, notes, log):
         """A method with the drive's own erase command (part 4). Hidden-area removal is mandatory here."""
@@ -290,10 +290,19 @@ class Jobs:
             with self.lock:
                 others = any(j["state"] in ("running", "paused") and j["id"] != job["id"] for j in self.jobs.values())
             got = self.unlocker(job["name"], drive.get("transport"), log.append, may_sleep=not others)
-            notes.extend(n for n in got if "data may remain" not in n)
-            return [n for n in got if "data may remain" in n]
+            # unlock.py words every failure "... data there may remain"; anything else is information.
+            notes.extend(n for n in got if "may remain" not in n)
+            return [n for n in got if "may remain" in n]
 
-        inner = self.fw_for(drive, sleepwake=self.sleepwake,
+        def sleepwake():  # never put the laptop to sleep while another drive is being written or erasing itself
+            with self.lock:
+                others = any(j["state"] in ("running", "paused") and j["id"] != job["id"] for j in self.jobs.values())
+            if others:
+                raise firmware.FirmwareFailed("The drive is frozen (locked against erase commands) and the laptop cannot "
+                                              "sleep to free it while another drive is being erased; erase this drive on its own.")
+            return self.sleepwake() if self.sleepwake else []
+
+        inner = self.fw_for(drive, sleepwake=sleepwake,
                             progress=lambda f: job.update(done_bytes=int(f * 1000), total_bytes=1000))
 
         def fw(key, fw_log):

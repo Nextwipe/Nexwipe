@@ -24,11 +24,12 @@ NO_ESTIMATE = 0xFFFFFFFF
 _NS = r"/dev/nvme\d+n\d+"
 _CTRL = r"/dev/nvme\d+"
 SHAPES = [
-    re.compile(rf"nvme format {_NS} --ses=[12] --timeout=\d+"),
+    re.compile(rf"nvme format {_NS} --lbaf=\d+ --ses=[12] --timeout=\d+"),
+    re.compile(rf"nvme id-ns {_NS} -o json"),
     re.compile(rf"nvme sanitize {_CTRL} --sanact=[24]"),
     re.compile(rf"nvme sanitize {_CTRL} --sanact=3 --owpass=1 --ovrpat=0"),
     re.compile(rf"nvme sanitize-log {_CTRL} --raw-binary"),
-    re.compile(rf"nvme list-ns {_CTRL} -o json"),
+    re.compile(rf"nvme list-ns {_CTRL}( -a)? -o json"),
 ]
 _SD = r"/dev/sd[a-z]{1,2}"
 PASSWORD = "NexWipe"   # temporary ATA password; named on screen whenever it might be left on a drive
@@ -106,7 +107,25 @@ def nvme_controller_ok(ns: str, allowed: set, run) -> str | None:
     others = [f"{ctrl}n{i}" for i in ids if f"{ctrl}n{i}" not in allowed]
     if others:
         return f"This drive has other sections ({', '.join(others)}) its erase command would also wipe; not erasing."
+    # Sanitize and whole-drive Format also wipe sections the laptop cannot see (allocated, not attached). Some drives
+    # (the Dell) refuse to list those; then only the attached list is known.
+    out, why, _ = run(["nvme", "list-ns", f"/dev/{ctrl}", "-a", "-o", "json"], 30)
+    allocated = None if why else _nsids(_json(out))
+    if allocated and set(allocated) - set(ids):
+        return "This drive has hidden sections its erase command would also wipe; not erasing."
     return None
+
+
+def current_lbaf(ns: str, run) -> int:
+    """The namespace's LBA format in use (FLBAS bits 3:0 + 6:5), so Format keeps the drive's sector size: nvme-cli
+    otherwise switches to format 0 when the drive formats every namespace at once (FNA bit 0)."""
+    out, why, _ = run(["nvme", "id-ns", f"/dev/{ns}", "-o", "json"], 30)
+    js = None if why else _json(out)
+    try:
+        flbas = int(js["flbas"])
+    except (TypeError, KeyError, ValueError):
+        raise FirmwareFailed(f"Drive's NVMe format failed: could not read its sector format ({why or 'unrecognised answer'})")
+    return (flbas & 0xF) | ((flbas >> 5) & 0x3) << 4
 
 
 def parse_sanitize_log(raw: bytes) -> dict | None:
@@ -122,7 +141,8 @@ def run_nvme(key: str, ns: str, run, log: list, clock=time.monotonic, sleep=time
              progress=None) -> None:
     """Run one NVMe erase command on namespace ns (e.g. "nvme0n1") and wait for it. Raises FirmwareFailed."""
     if key in ("nf_ude", "nf_ce"):
-        argv = ["nvme", "format", f"/dev/{ns}", f"--ses={1 if key == 'nf_ude' else 2}", f"--timeout={FORMAT_TIMEOUT * 1000}"]
+        argv = ["nvme", "format", f"/dev/{ns}", f"--lbaf={current_lbaf(ns, run)}", f"--ses={1 if key == 'nf_ude' else 2}",
+                f"--timeout={FORMAT_TIMEOUT * 1000}"]
         _, why = _logged(log, key, argv, run, FORMAT_TIMEOUT + 60)
         if why:
             raise FirmwareFailed(f"{COMMANDS[key]['failure']}: {why}")
@@ -182,10 +202,11 @@ def ata_security_state(text: str) -> dict | None:
 
 
 def ata_erase_limit(minutes, size_bytes: int) -> int:
-    """Seconds to wait for Secure Erase: hdparm's own limit (larger of drive estimate x2 + 60 min, when given, and
-    1 s per 30 MiB + 30 min) plus 10 min, so hdparm always gives up first and is never killed mid-erase."""
-    estimate = size_bytes // (512 * 2048 * 30) + 1800
-    return max((minutes + 60) * 60 if minutes else 0, estimate) + 600
+    """Seconds to wait for Secure Erase, always above hdparm's own limit (drive estimate + 60 min, or + 90 min for its
+    "more than" values; else 1 s per 30 MiB + 30 min) plus 10 min, so hdparm gives up first and is never cut off.
+    Unknown size: 12 h, as hdparm uses when it cannot read the drive."""
+    estimate = size_bytes // (512 * 2048 * 30) + 1800 if size_bytes else 12 * 3600
+    return max((minutes + 90) * 60 if minutes else 0, estimate) + 600
 
 
 def _state(dev: str, run, why_prefix: str) -> dict:
@@ -205,16 +226,24 @@ def _secure_erase(key, dev, run, log, size_bytes, minutes):
     e = {"step": f"{name}: set temporary password", "command": " ".join(_sec(dev, "set-pass")), "start": time.time()}
     _, why, rc = run(_sec(dev, "set-pass"), 30)
     log.append({**e, "end": time.time(), "exit": rc, "error": why})
-    if why:
-        raise FirmwareFailed(f"{fail}: the temporary password could not be set ({why})")
-    argv = _sec(dev, "erase-enhanced" if key == "ese" else "erase")
-    _, erase_why = _logged(log, key, argv, run, ata_erase_limit(minutes, size_bytes))
+    erase_why = None
+    if why:  # the drive may have taken the password anyway (a late answer): check below and remove it
+        erase_why = f"the temporary password could not be set ({why})"
+    else:
+        argv = _sec(dev, "erase-enhanced" if key == "ese" else "erase")
+        _, erase_why = _logged(log, key, argv, run, ata_erase_limit(minutes, size_bytes))
     # The drive removes the password itself after a good erase; make sure, and remove it if it is still there.
-    st = _state(dev, run, fail)
+    try:
+        st = _state(dev, run, fail)
+    except FirmwareFailed as e:
+        raise FirmwareFailed(f"{e}. The drive may be locked with password {PASSWORD}.") from None
     if st["enabled"]:
         _, why = _logged(log, key, _sec(dev, "disable"), run, 30)
         log[-1]["step"] = f"{name}: remove temporary password"
-        st = _state(dev, run, fail)
+        try:
+            st = _state(dev, run, fail)
+        except FirmwareFailed as e:
+            raise FirmwareFailed(f"{e}. The drive may be locked with password {PASSWORD}.") from None
         if st["enabled"]:
             raise FirmwareFailed(f"{fail}: Drive is locked with password {PASSWORD} ({erase_why or why or 'still set'})")
     if erase_why:
@@ -286,10 +315,13 @@ def recover(kind: str, dev: str, run, log: list, clock=time.monotonic, sleep=tim
         while clock() - start < SANITIZE_DEFAULT:
             raw, why, _ = run(["nvme", "sanitize-log", f"/dev/{ctrl}", "--raw-binary"], 30, binary=True)
             s = None if why else parse_sanitize_log(raw)
-            if s is None or s["status"] != 2:
-                failed = s is not None and s["status"] == 3
-                return ["After the power cut the drive reported its own erase as failed." if failed else
-                        "The drive finished the erase it was doing when the power was cut."]
+            if s is None:
+                return [f"Could not read the drive's erase status after the power cut ({why or 'unrecognised answer'})."]
+            if s["status"] != 2:
+                return {3: ["After the power cut the drive reported its own erase as failed."],
+                        1: ["The drive finished the erase it was doing when the power was cut."],
+                        4: ["The drive finished the erase it was doing when the power was cut."]}.get(
+                    s["status"], ["The drive reports no erase in progress after the power cut."])
             sleep(POLL)
         return ["The drive was still erasing itself an hour after the power cut."]
     st = _state(dev, run, "Could not check the drive after the power cut")

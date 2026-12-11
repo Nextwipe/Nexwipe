@@ -11,7 +11,7 @@ import random
 import time
 
 from . import wipe
-from .firmware import COMMANDS, FirmwareFailed
+from .firmware import COMMANDS, PASSWORD, FirmwareFailed
 from .standards import BLOCK, Aperiodic, Fixed
 
 # key -> (name, steps). HIDDEN = remove SATA hidden areas (mandatory here); FW = the method's chain (a supported
@@ -101,15 +101,18 @@ def step_names(method: str, drive: dict = None) -> list:
             if not (t == "HIDDEN" and drive is not None and kind_of(drive) == "nvme")]
 
 
-def level(method: str, used: list, kind: str, done: bool) -> tuple:
-    """Level reached (R9) from the commands that actually succeeded; never more than proven."""
+def level(method: str, used: list, kind: str, done: bool, support: dict = None) -> tuple:
+    """Level reached (R9) from the commands that actually succeeded; never more than proven. Secure Erase counts as
+    Purge only on a drive that reports a real spin speed (IDENTIFY word 217): an SSD that leaves it blank is listed as
+    a hard disk by the kernel, and on an SSD Secure Erase is only Clear."""
     if not done:
         return "none", None
-    if _STRONG & set(used) or (kind == "sata_hdd" and {"se", "ese"} & set(used)):
+    spins = bool((support or {}).get("spins"))
+    if _STRONG & set(used) or (kind == "sata_hdd" and spins and {"se", "ese"} & set(used)):
         return "Purge", None
     if "nf_ude" in used:
         return "Purge (vendor-dependent)", VENDOR_NOTE
-    if "se" in used:
+    if {"se", "ese"} & set(used):
         return "Clear", "Drive supports only Secure Erase"
     return "Clear", ("Flash drive (SSD/NVMe) erased with a Clear-level method" if kind in ("nvme", "sata_ssd") else None)
 
@@ -172,6 +175,10 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
                     failed = hidden()
                     if failed:
                         raise wipe.Stop("Hidden areas could not be removed: " + "; ".join(failed))
+                    disk = wipe.Disk(path, allow_block_device)   # a removed hidden area makes the drive larger
+                    size, sector = disk.size, disk.sector
+                    disk.close()
+                    nblocks = math.ceil(size / BLOCK)
             elif token in ("FW", "FWOPT", "FW2"):
                 key = pick(CHAINS.get((method, kind), []), support)
                 if key is None:
@@ -188,10 +195,14 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
                 if inflight_path:
                     with open(inflight_path, "w") as f:
                         json.dump({"command": key, "name": COMMANDS[key]["name"], "started": time.time()}, f)
+                keep = False
                 try:
                     fw(key, log)
+                except FirmwareFailed as e:
+                    keep = PASSWORD in str(e)   # the next job must first take our password off this drive
+                    raise
                 finally:
-                    if inflight_path and os.path.exists(inflight_path):
+                    if inflight_path and os.path.exists(inflight_path) and not keep:
                         os.remove(inflight_path)
                 used.append(key)
                 if not still_same():
@@ -235,7 +246,7 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
         done, reason = False, f"{len(errs.write)} write error(s), {len(errs.read)} read error(s)"
     if kind in ("sata_ssd", "sata_hdd"):
         notes.append(AMA_NOTE)
-    lvl, note = level(method, used, kind, done)
+    lvl, note = level(method, used, kind, done, support)
     return {"result": "Erased" if done else "Not erased", "reason": None if done else reason,
             "standard": METHODS.get(method, (method,))[0], "level": lvl, "level_note": note,
             "firmware_commands": used, "size_bytes": size, "sector_bytes": sector, "verify_pct": pct, "seed": seed,
