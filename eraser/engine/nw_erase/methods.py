@@ -91,6 +91,28 @@ def available(method: str, drive: dict):
     return None
 
 
+_RESTART = "Restart the laptop and erase again: a drive accepts one hidden-area change per start-up."
+_SLEEP = ("In the laptop's BIOS settings turn on the deeper sleep mode (often called S3 or \"Linux\" sleep), "
+          "then erase again: the stick uses a short sleep to unlock the drive.")
+_ALONE = "If another drive in this laptop is being erased, wait for it to finish and erase this drive on its own."
+_ELSEWHERE = "Still failing: fit the drive in another laptop or a desktop (not through a USB adapter) and erase it there."
+_LAST = ("If nothing works, the drive stays Not erased. Set it aside for your company's decision "
+         "(for example physical destruction).")
+
+
+def next_steps(reason: str, kind: str) -> list:
+    """What the technician can try after a SATA drive could not be erased, in plain words (shown under the result)."""
+    if kind not in ("sata_ssd", "sata_hdd") or not reason:
+        return []
+    if PASSWORD in reason:
+        return [f"Start the erase again: the stick first removes the temporary password {PASSWORD}.", _ELSEWHERE, _LAST]
+    if "Hidden areas could not be removed" in reason:
+        return [_RESTART, _SLEEP, _ALONE, _ELSEWHERE, _LAST]
+    if "frozen" in reason:
+        return [_ALONE, _SLEEP, "Restart the laptop and erase again.", _ELSEWHERE, _LAST]
+    return []
+
+
 def step_names(method: str, drive: dict = None) -> list:
     """Plain names of a method's steps for the screen and dry run; with a drive, names the command it would get."""
     cmd = pick(CHAINS.get((method, kind_of(drive or {})), []), _support(drive or {}))
@@ -249,5 +271,6 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
     lvl, note = level(method, used, kind, done, support)
     return {"result": "Erased" if done else "Not erased", "reason": None if done else reason,
             "standard": METHODS.get(method, (method,))[0], "level": lvl, "level_note": note,
+            "next_steps": [] if done else next_steps(reason, kind),
             "firmware_commands": used, "size_bytes": size, "sector_bytes": sector, "verify_pct": pct, "seed": seed,
             "notes": notes, "steps": log, "write_error_offsets": errs.write, "read_error_offsets": errs.read}

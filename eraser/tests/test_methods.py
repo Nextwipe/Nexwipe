@@ -102,6 +102,20 @@ class Methods(unittest.TestCase):
         self.assertIn("Hidden areas could not be removed", r["reason"])
         self.assertEqual(self.used, [])
 
+    def test_next_steps_after_hidden_area_failure(self):
+        r = self.run_m("nist_purge", drive("sata_ssd", san_be=True), hidden=lambda: ["DCO hidden-area removal failed"])
+        self.assertTrue(r["next_steps"][0].startswith("Restart the laptop"))
+        self.assertIn("physical destruction", r["next_steps"][-1])
+
+    def test_next_steps_for_password_and_frozen(self):
+        self.assertIn("removes the temporary password NexWipe",
+                      M.next_steps("Drive's secure erase failed: Drive is locked with password NexWipe", "sata_ssd")[0])
+        self.assertIn("on its own", M.next_steps("the drive is frozen (locked against erase commands)", "sata_hdd")[0])
+        self.assertEqual(M.next_steps("Drive's NVMe format failed", "nvme"), [])
+
+    def test_no_next_steps_when_erased(self):
+        self.assertEqual(self.run_m("nist_purge")["next_steps"], [])
+
     def test_sata_result_has_ama_note(self):
         r = self.run_m("nist_purge", drive("sata_ssd", san_be=True), hidden=lambda: [])
         self.assertEqual((r["result"], r["level"]), ("Erased", "Purge"))

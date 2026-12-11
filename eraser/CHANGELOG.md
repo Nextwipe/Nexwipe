@@ -9,6 +9,9 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-11
+- When a SATA drive cannot be erased (hidden area stuck, drive frozen, temporary password left), the result now lists
+  **what to try next** in plain words: restart and erase again, turn on deeper sleep in BIOS, erase it on its own, try
+  another computer, and finally set it aside for the company's decision (for example physical destruction).
 - Safety review of part 4 before the Dell test; ten problems found and fixed. The important ones: a drive whose hidden
   area could not be removed could still have been called Erased; the laptop could have been put to sleep while
   another drive was erasing itself; an SSD that does not report its spin speed could have been rated Purge instead of

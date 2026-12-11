@@ -128,6 +128,10 @@ function jobView(j) {
     box.push(el("div", { class: "result" }, r.result === "Erased" ? el("b", { class: "ok" }, "Erased") : el("b", { class: "bad" }, "Not erased"),
       ` · ${j.standard}`, r.reason ? ` · ${r.reason}` : ""));
     if (r.level) box.push(el("div", {}, "Level reached: ", el("b", {}, r.level), r.level_note ? ` · ${r.level_note}` : ""));
+    if ((r.next_steps || []).length) {
+      box.push(el("div", { class: "w warn" }, el("span", { class: "lvl" }, "WHAT TO TRY"),
+        el("ol", {}, ...r.next_steps.map((t) => el("li", {}, t)))));
+    }
     for (const n of r.notes || []) box.push(el("div", {}, n));
     return box;
   }

@@ -351,7 +351,7 @@ class Jobs:
             result.setdefault("notes", []).append(
                 f"Result could not be saved to the stick ({e.strerror}): {writable(self.state_dir)}"[:600])
         with self.lock:
-            job.update(state="done", result={k: result.get(k) for k in ("result", "reason", "notes", "steps", "level", "level_note")})
+            job.update(state="done", result={k: result.get(k) for k in ("result", "reason", "notes", "steps", "level", "level_note", "next_steps")})
 
     def act(self, job_id: str, action: str) -> dict:
         with self.lock:
