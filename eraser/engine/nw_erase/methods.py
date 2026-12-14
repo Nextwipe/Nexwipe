@@ -139,23 +139,27 @@ def level(method: str, used: list, kind: str, done: bool, support: dict = None) 
     return "Clear", ("Flash drive (SSD/NVMe) erased with a Clear-level method" if kind in ("nvme", "sata_ssd") else None)
 
 
-def write_markers(disk, blocks: list, seed: int) -> None:
+def write_markers(disk, blocks: list, seed: int, step=None) -> None:
     """Known random data at pseudo-random blocks (plan 10 §10.5), written before the drive's own erase command."""
     data = Aperiodic(seed)
-    for b in blocks:
+    for k, b in enumerate(blocks):
+        if step:
+            step(k)
         off = b * BLOCK
         n = min(BLOCK, disk.size - off)
         disk.pwrite(data.data(off, n), off)
     disk.flush()
 
 
-def check_markers(disk, blocks: list, seed: int, errs, tick=None) -> tuple:
+def check_markers(disk, blocks: list, seed: int, errs, tick=None, step=None) -> tuple:
     """Every marker sector must be gone and readable. Returns (sectors still holding a marker, what the drive reads
     back as: "all 0x00", "all 0xFF" or "mixed")."""
     data, survived, seen = Aperiodic(seed), [0], set()
-    for b in blocks:
+    for k, b in enumerate(blocks):
         if tick:
             tick()
+        if step:
+            step(k)
         off = b * BLOCK
         n = min(BLOCK, disk.size - off)
 
@@ -188,7 +192,9 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
         disk.close()
         nblocks = math.ceil(size / BLOCK)
         last = None
-        for i, token in enumerate([] if reason else METHODS[method][1].split()):
+        tokens = [t for t in ([] if reason else METHODS[method][1].split())
+                  if not (t == "HIDDEN" and kind == "nvme")]   # same list as step_names(), so step numbers match
+        for i, token in enumerate(tokens):
             if progress:
                 progress(i, 0, 0)
             t = time.time()
@@ -211,7 +217,8 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
                 blocks = wipe.sample_blocks(nblocks, pct, random.Random(mseed))
                 disk = wipe.Disk(path, allow_block_device)
                 try:
-                    write_markers(disk, blocks, mseed)
+                    write_markers(disk, blocks, mseed,
+                                  progress and (lambda k, i=i, n=len(blocks): progress(i, k, 2 * n)))
                 finally:
                     disk.close()  # the drive's own command runs with the disk closed; reopened afterwards
                 if inflight_path:
@@ -233,7 +240,8 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
                 try:
                     if disk.size != size:
                         raise wipe.Stop("The drive answered differently after its erase command (serial or size changed).")
-                    survived, pattern = check_markers(disk, blocks, mseed, errs, tick)
+                    survived, pattern = check_markers(disk, blocks, mseed, errs, tick,
+                                                      progress and (lambda k, i=i, n=len(blocks): progress(i, n + k, 2 * n)))
                 finally:
                     disk.close()
                 if survived:

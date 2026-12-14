@@ -53,7 +53,8 @@ class Scan:
             self.done.set()
 
 
-def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, jobs=None) -> ThreadingHTTPServer:
+def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, jobs=None,
+                battery=lambda: report.battery(report.discovery.Sys())) -> ThreadingHTTPServer:
     screen_dir = os.path.realpath(screen_dir)
     scan = Scan(detect)
 
@@ -89,6 +90,9 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, job
                 with scan.lock:
                     drives = (scan.state.get("report") or {}).get("drives", [])
                 body = json.dumps(jobs.options(drives) if jobs else {"enabled": False}).encode()
+                return self._send(200, body, "application/json", {"Cache-Control": "no-store"})
+            if url.path == "/api/battery":  # live: the scan's reading goes stale when the charger is plugged in
+                body = json.dumps(battery()).encode()
                 return self._send(200, body, "application/json", {"Cache-Control": "no-store"})
             if url.path == "/api/drives":
                 if url.query == "rescan=1":

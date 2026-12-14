@@ -113,6 +113,17 @@ class Methods(unittest.TestCase):
         self.assertIn("on its own", M.next_steps("the drive is frozen (locked against erase commands)", "sata_hdd")[0])
         self.assertEqual(M.next_steps("Drive's NVMe format failed", "nvme"), [])
 
+    def test_nvme_step_numbers_match_the_screen(self):
+        """NVMe skips the hidden-area step, so the drive's own erase is step 1 of 2 (was shown as 2 of 2)."""
+        seen = []
+        self.run_m("nist_purge", progress=lambda i, done, total: seen.append((i, done, total)))
+        names = M.step_names("nist_purge", DELL)
+        self.assertEqual(len(names), 2)
+        self.assertEqual({i for i, _, _ in seen}, {0, 1})
+        marks = [(d, t) for i, d, t in seen if i == 0 and t]
+        self.assertTrue(marks and marks[-1][0] > marks[0][0])   # the bar moves while marks are written and checked
+        self.assertEqual(marks[-1][0], marks[-1][1] - 1)   # last mark checked
+
     def test_no_next_steps_when_erased(self):
         self.assertEqual(self.run_m("nist_purge")["next_steps"], [])
 

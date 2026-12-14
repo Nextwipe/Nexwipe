@@ -192,6 +192,13 @@ def _machine(s: discovery.Sys, system: dict) -> dict:
     m["memory_kb"] = int(mm.group(1)) if mm else None
     tpm = [t for t in s.listdir("/sys/class/tpm") if t.startswith("tpm")]
     m["tpm"] = v({"present": bool(tpm), **({"version": _int(s, "/sys/class/tpm", tpm[0], "tpm_version_major")} if tpm else {})}, "sysfs")
+    m["battery"] = battery(s)
+    m["bios_password"] = unknown("not readable in a standard way — check in BIOS setup")
+    return m
+
+
+def battery(s: discovery.Sys) -> dict:
+    """Battery charge and charger state; re-read live by the screen, since a charger is plugged in or out any time."""
     supplies = s.listdir("/sys/class/power_supply")
     bats = [b for b in supplies if s.read("/sys/class/power_supply", b, "type") == "Battery"]
     mains = [b for b in supplies if s.read("/sys/class/power_supply", b, "type") == "Mains"]
@@ -199,13 +206,10 @@ def _machine(s: discovery.Sys, system: dict) -> dict:
         b = ("/sys/class/power_supply", bats[0])
         full = _int(s, *b, "charge_full") or _int(s, *b, "energy_full")
         design = _int(s, *b, "charge_full_design") or _int(s, *b, "energy_full_design")
-        m["battery"] = v({"charge_pct": _int(s, *b, "capacity"), "status": s.read(*b, "status"),
-                          "health_pct": round(100 * full / design) if full and design else None,
-                          "on_mains": any(s.read("/sys/class/power_supply", x, "online") == "1" for x in mains)}, "sysfs")
-    else:
-        m["battery"] = v({"present": False}, "sysfs")
-    m["bios_password"] = unknown("not readable in a standard way — check in BIOS setup")
-    return m
+        return v({"charge_pct": _int(s, *b, "capacity"), "status": s.read(*b, "status"),
+                  "health_pct": round(100 * full / design) if full and design else None,
+                  "on_mains": any(s.read("/sys/class/power_supply", x, "online") == "1" for x in mains)}, "sysfs")
+    return v({"present": False}, "sysfs")
 
 
 # toram unmounts the live medium; the stick's own NW-ERASER section (mounted read-only by

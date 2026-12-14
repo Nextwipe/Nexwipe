@@ -42,6 +42,16 @@ class ServerTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode(), dict(e.headers)
 
+    def test_battery_is_read_live(self):
+        reading = {"value": {"charge_pct": 12, "on_mains": True}, "source": "sysfs"}
+        real = server.make_server
+        server.make_server = lambda *a, **k: real(*a, battery=lambda: reading, **k)
+        try:
+            self.start(lambda: {"drives": []})
+        finally:
+            server.make_server = real
+        self.assertEqual(json.loads(self.get("/api/battery")[1]), reading)
+
     def drives(self):
         return json.loads(self.get("/api/drives")[1])
 

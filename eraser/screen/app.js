@@ -61,6 +61,18 @@ function driveCard(d) {
     el("div", { class: "erase-area", id: `ea-${d.id}`, hidden: "" }));
 }
 
+const batteryText = (b) =>
+  `${b.charge_pct}%${b.health_pct ? ` (holds ${b.health_pct}% of new)` : ""}${b.on_mains ? ", charging" : ", not on charger"}`;
+
+setInterval(async () => {  // the start-up reading goes stale when the charger is plugged in or out
+  const shown = $("battery");
+  if (!shown) return;
+  try {
+    const b = (await (await fetch("/api/battery", { cache: "no-store" })).json()).value;
+    if (b && b.charge_pct !== undefined && b.charge_pct !== null) shown.textContent = batteryText(b);
+  } catch (e) { /* keep the last reading */ }
+}, 10000);
+
 function machine(m) {
   const box = $("machine");
   box.replaceChildren();
@@ -69,7 +81,7 @@ function machine(m) {
   if (m.memory_kb) box.append(fact("Memory", el("b", {}, `${(m.memory_kb / 1048576).toFixed(1)} GB`)));
   const b = m.battery && m.battery.value;
   if (b && b.charge_pct !== undefined && b.charge_pct !== null)
-    box.append(fact("Battery", el("b", {}, `${b.charge_pct}%${b.health_pct ? ` (holds ${b.health_pct}% of new)` : ""}${b.on_mains ? ", charging" : ", not on charger"}`)));
+    box.append(fact("Battery", el("b", { id: "battery" }, batteryText(b))));
   const t = m.tpm && m.tpm.value;
   if (t) box.append(fact("TPM", el("b", {}, t.present ? `yes${t.version ? ` (${t.version}.0)` : ""}` : "none")));
 }

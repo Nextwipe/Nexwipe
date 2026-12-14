@@ -9,6 +9,9 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-14
+- Fixed the three screen problems from the Dell test: the step number is right on NVMe drives (it said "step 2 of 2:
+  verification" while still writing test marks), the bar now moves while test marks are written and checked, and the
+  battery line refreshes every 10 seconds instead of keeping the start-up reading.
 - **First real self-erase on the Dell: Erased, level Purge (vendor-dependent).** NIST 800-88 Purge made the Dell's
   NVMe drive erase itself (NVMe Format); every test mark was gone and the drive read back as all zeros. Three small
   screen problems found, to be fixed next: the step number was one too high, the bar did not move while test marks
