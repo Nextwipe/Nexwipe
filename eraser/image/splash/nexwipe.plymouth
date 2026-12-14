@@ -1,0 +1,17 @@
+# NexWipe start-up screen (Plymouth): logo + text picture and a spinner while Linux starts and copies itself into
+# memory (1-3 minutes on a slow stick). Only the main start-up entry uses it ("splash"); the fallback entries do not.
+[Plymouth Theme]
+Name=NexWipe
+Description=NexWipe Eraser start-up screen
+ModuleName=two-step
+
+[two-step]
+ImageDir=/usr/share/plymouth/themes/nexwipe
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.42
+HorizontalAlignment=.5
+VerticalAlignment=.68
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x0f1b33
+BackgroundEndColor=0x0f1b33

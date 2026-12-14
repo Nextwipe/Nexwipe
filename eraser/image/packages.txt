@@ -24,6 +24,9 @@ sedutil
 # laptop screen: Chromium in kiosk mode under the cage kiosk compositor
 chromium
 cage
+# start-up screen: NexWipe logo + spinner instead of a black screen (theme in splash/; spinner frames from plymouth-themes)
+plymouth
+plymouth-themes
 fonts-dejavu-core
 # graphics firmware so the screen works on Intel and AMD laptops
 firmware-misc-nonfree 20250410-2

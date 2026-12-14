@@ -9,6 +9,10 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-14
+- **Start-up screen instead of a black screen:** right after choosing the USB stick the laptop shows the NexWipe logo
+  and "Starting…", then the logo with a spinning loader and "this takes 1–3 minutes, do not remove the stick" until
+  the drive screen appears. The hidden start-up menu wait is 2 seconds instead of 5. The backup start-up options
+  (safe graphics, start-up messages, diagnostic log) stay plain, in case a laptop cannot show the logo screen.
 - Fixed the three screen problems from the Dell test: the step number is right on NVMe drives (it said "step 2 of 2:
   verification" while still writing test marks), the bar now moves while test marks are written and checked, and the
   battery line refreshes every 10 seconds instead of keeping the start-up reading.

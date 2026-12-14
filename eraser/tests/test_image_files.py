@@ -99,7 +99,7 @@ class RecipeTest(unittest.TestCase):
         self.assertEqual(entries, ["Start NexWipe Eraser", "Start NexWipe Eraser - safe graphics",
                                    "Start NexWipe Eraser - show startup messages",
                                    "Start NexWipe Eraser - save diagnostic log"])
-        self.assertIn("set timeout=5", g)
+        self.assertIn("set timeout=2", g)
         self.assertIn("set timeout_style=hidden", g)
         self.assertIn("search --no-floppy --set=root --file /.disk/nexwipe-eraser", g)
         blocks = g.split("menuentry")[1:]
@@ -109,6 +109,23 @@ class RecipeTest(unittest.TestCase):
         self.assertNotIn("quiet", blocks[3])
         self.assertIn("nw.diag", blocks[3])
         self.assertNotIn("nw.diag", "".join(blocks[:3]))
+
+    def test_startup_screen(self):
+        """NexWipe logo instead of a black screen; only the main entry uses it, so the fallbacks stay plain."""
+        g = read("grub.cfg")
+        blocks = g.split("menuentry")[1:]
+        self.assertIn("splash", blocks[0])
+        self.assertNotIn("splash", "".join(blocks[1:]))
+        self.assertIn("background_image /boot/grub/nexwipe.png", g)
+        for f in ("splash/nexwipe-grub.png", "splash/watermark.png"):
+            with open(os.path.join(IMAGE, f), "rb") as fh:
+                self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n")
+        self.assertIn("ModuleName=two-step", read("splash/nexwipe.plymouth"))
+        self.assertIn("plymouth-set-default-theme -R nexwipe", read("build.sh"))
+        u = read("rootfs/etc/systemd/system/nw-screen.service")
+        self.assertIn("plymouth quit --retain-splash", u)   # no black gap before the drive screen
+        self.assertIn("Conflicts=plymouth-quit.service", u)
+        self.assertIn("plymouth quit", read("rootfs/etc/systemd/system/nw-text.service"))
 
     def test_stick_section_mounted_read_only(self):
         u = read("rootfs/etc/systemd/system/var-lib-nweraser.mount")

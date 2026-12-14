@@ -1,6 +1,8 @@
 [Unit]
 Description=NexWipe Eraser screen (Chromium kiosk under cage on tty1)
-After=nw-engine.service systemd-user-sessions.service systemd-logind.service
+After=nw-engine.service systemd-user-sessions.service systemd-logind.service plymouth-quit.service
+# The start-up screen stays until this screen takes over (like a login screen does), so there is no black gap.
+Conflicts=plymouth-quit.service
 Wants=nw-engine.service
 Conflicts=getty@tty1.service
 # If the graphical screen keeps failing (unsupported graphics), show the plain-text screen instead.
@@ -23,6 +25,7 @@ UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland
 # nwscreen has no home; Chromium crashes without a writable one (seen on the Dell Inspiron 3585).
 Environment=HOME=/tmp/nw-chromium
+ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
 ExecStart=/usr/bin/cage -- /usr/bin/chromium --ozone-platform=wayland --kiosk --incognito --no-first-run --noerrdialogs --disable-translate --disable-features=Translate --password-store=basic --user-data-dir=/tmp/nw-chromium http://127.0.0.1:8088/
 Restart=on-failure
 RestartSec=2

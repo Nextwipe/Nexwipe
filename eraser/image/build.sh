@@ -92,6 +92,14 @@ if [[ "$VARIANT" == "lab" ]]; then
   printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\nAfter=run-nwstick.mount\nWants=run-nwstick.mount\n[Service]\nReadWritePaths=-/var/lib/nweraser\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
     > "$ROOT/etc/systemd/system/nw-engine.service.d/lab.conf"
 fi
+log "Start-up screen: NexWipe logo and spinner (Plymouth), rebuilt into the initrd"
+rm -rf "$ROOT/usr/share/plymouth/themes/nexwipe"; mkdir -p "$ROOT/usr/share/plymouth/themes/nexwipe"
+cp "$ROOT"/usr/share/plymouth/themes/spinner/throbber-*.png "$ROOT/usr/share/plymouth/themes/nexwipe/"
+cp "$HERE/splash/nexwipe.plymouth" "$HERE/splash/watermark.png" "$ROOT/usr/share/plymouth/themes/nexwipe/"
+mount -t proc proc "$ROOT/proc" 2>/dev/null || true
+mount -t sysfs sys "$ROOT/sys" 2>/dev/null || true
+in_root plymouth-set-default-theme -R nexwipe
+umount "$ROOT/proc" "$ROOT/sys" 2>/dev/null || true
 echo "NW_ERASER_IMAGE=${VERSION}-${VARIANT} SNAPSHOT=${SNAPSHOT}" > "$ROOT/etc/nw-eraser/image-release"
 echo "nexwipe-eraser" > "$ROOT/etc/hostname"
 in_root useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --groups video,render,input nwscreen 2>/dev/null \
@@ -123,6 +131,8 @@ cp "$ROOT/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed" "$STAGE/EFI/BOOT/gr
 EXTRA=""
 [[ "$VARIANT" == "vm-test" ]] && EXTRA="console=ttyS0,115200 systemd.journald.forward_to_console=1"
 for d in EFI/BOOT EFI/debian boot/grub; do sed "s#@EXTRA@#${EXTRA}#" "$HERE/grub.cfg" > "$STAGE/$d/grub.cfg"; done
+cp "$HERE/splash/nexwipe-grub.png" "$STAGE/boot/grub/nexwipe.png"
+cp "$ROOT/usr/share/grub/unicode.pf2" "$STAGE/boot/grub/" 2>/dev/null || log "No GRUB font: the first screen stays plain text"
 mkdir -p "$STAGE/.disk"; : > "$STAGE/.disk/nexwipe-eraser"   # grub.cfg finds the stick by this file
 if [[ "$VARIANT" == "lab" ]]; then INFO="LAB image: erases only drives listed in lab-serials.txt"; else INFO="detection only, no erasing"; fi
 echo "NexWipe Eraser preview ${VERSION}-${VARIANT} (${INFO})" > "$STAGE/.disk/info"

@@ -9,6 +9,7 @@ StartLimitIntervalSec=0
 Type=simple
 Environment=PYTHONPATH=/opt/nw-eraser
 Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=-/usr/bin/plymouth quit
 ExecStart=/usr/bin/python3 -m nw_eraser text
 StandardInput=tty
 StandardOutput=tty
