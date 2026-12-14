@@ -17,6 +17,9 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Test serials now go in `nexwipe-lab-serials.txt` on the flashed stick (never in git; repo is public).
 - Lab build `23c68dc` (slow-start fixes, "test list empty" label, NVMe heat limit from WCTEMP) confirmed by a third
   wipe on 2026-12-11: **Erased**, result saved, heat pause 1 min (was 15–19). **Part 3 closed.** Branch `eraser-m1-boot-detect`, not on `main` yet.
+- **Part 4 proven on the Dell** (2026-12-14, lab build `ffaa4a9`): NIST 800-88 Purge via NVMe Format → **Erased**,
+  level "Purge (vendor-dependent)", test marks all gone. Small screen fixes to follow (step label, progress bar during
+  test marks, battery line). Untested on real hardware: SATA, Sanitize, self-encrypting drives.
 - **Part 4 started** (2026-12-11): design written, awaiting owner OK —
   [`2026-12-11-eraser-m1-part4-firmware-erase-design.md`](../../../superpowers/specs/2026-12-11-eraser-m1-part4-firmware-erase-design.md).
   Part 2 still waits for a SATA laptop.

@@ -8,6 +8,12 @@ erase. A separate **lab stick** erases from the laptop screen, but only test dri
 wiped a real laptop SSD three times (Erased each time). The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
+## 2026-12-14
+- **First real self-erase on the Dell: Erased, level Purge (vendor-dependent).** NIST 800-88 Purge made the Dell's
+  NVMe drive erase itself (NVMe Format); every test mark was gone and the drive read back as all zeros. Three small
+  screen problems found, to be fixed next: the step number was one too high, the bar did not move while test marks
+  were written, and the battery line showed an old reading.
+
 ## 2026-12-11
 - When a SATA drive cannot be erased (hidden area stuck, drive frozen, temporary password left), the result now lists
   **what to try next** in plain words: restart and erase again, turn on deeper sleep in BIOS, erase it on its own, try

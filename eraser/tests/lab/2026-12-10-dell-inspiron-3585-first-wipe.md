@@ -52,6 +52,17 @@ disposable (OEM key in firmware, owner reinstalls later).
   limit; the drive's own warning temperature is now used). No "could not be saved" notes: progress + result saved.
 - Laptop ran on battery (97%, not on charger) — the wipe was unaffected.
 
+## Run 4: part 4 firmware erase (image ffaa4a9, 2026-12-14) — PASS, part 4 proven on NVMe
+- Drive card: "Own erase commands: NVMe Format (user data)" (FNA all-namespaces, no Sanitize, no crypto Format).
+- NIST 800-88 Purge, 10% test marks, on charger: red "DO NOT SWITCH OFF" banner during the drive's own erase,
+  Pause/Cancel hidden. Result **Erased**, level **Purge (vendor-dependent)** with the maker note; "After NVMe Format
+  (user data) the drive reads back as all 0x00". Serial TESTSN00002 unchanged. Drive 75 °C at the end.
+- Whole run a few minutes (owner reported; most of it writing the test marks).
+- Found, to fix next: (1) step label off by one on NVMe — showed "step 2 of 2: verification" while writing test
+  marks (the skipped hidden-area step is counted); (2) no moving bar while test marks are written/checked;
+  (3) battery line read once at start-up — showed "4%, not on charger" though the charger was in (the erase start
+  check reads power live and was correct; line updated after the scan).
+
 ## For part 4 (from this test)
 - INFO "Could not check NVMe boot partitions (blocked by the system)" and "Could not read self-encrypting drive state:
   exit 136: NVME Security Command Error:16386": make both checks work (firmware erase needs them) and word the notes
