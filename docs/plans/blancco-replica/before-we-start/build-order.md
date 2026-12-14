@@ -17,6 +17,24 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Test serials now go in `nexwipe-lab-serials.txt` on the flashed stick (never in git; repo is public).
 - Lab build `23c68dc` (slow-start fixes, "test list empty" label, NVMe heat limit from WCTEMP) confirmed by a third
   wipe on 2026-12-11: **Erased**, result saved, heat pause 1 min (was 15–19). **Part 3 closed.** Branch `eraser-m1-boot-detect`, not on `main` yet.
+- **Part 4 is NOT closed. Every box below must be ticked first** (checked against the part 4 plan, 2026-12-14).
+  On the Dell, with the next lab build:
+  - [ ] Start-up: NexWipe logo instead of a black screen; note how long until the drive screen.
+  - [ ] Screen fixes: step number right ("step 1 of 2" while test marks are written), bar moves, battery line updates
+        within 10 s when the charger is pulled out / plugged in.
+  - [ ] Drive card: boot-partition and self-encryption notes in plain words (no "exit 136", no "blocked by the system").
+  - [ ] **Safety on battery:** charger out → ERASE with a firmware method must be refused ("Plug the laptop into mains
+        power…"). Never tried on the real laptop.
+  - [ ] **"Show what would happen"** (dry run): lists the steps and the exact command, erases nothing. Skipped on 14 Dec.
+  - [ ] **Result saved to the stick** after a firmware method (diagnostic-log menu entry lists saved results).
+  - [ ] **NexWipe SSD method** run once: Format → full random overwrite → Format again → check (~25 min). Expect
+        Erased, Purge (vendor-dependent).
+  - [ ] Merge `eraser-m1-boot-detect` to `main` after the CI build is green (no migration, no app code).
+  Deliberately not tested (decided): pulling the power while the drive erases itself (can break the drive; recovery is
+  built and unit-tested); "NIST 800-88 Purge + overwrite" (both halves already proven on the Dell).
+  Blocked on hardware (part 4 is built for these, close without them; test when the hardware exists): SATA Secure
+  Erase / Sanitize and part 2 unlocking (need a SATA laptop), NVMe Sanitize (newer NVMe drive), self-encrypting drive
+  erase (SED drive), eMMC (not built).
 - **Part 4 proven on the Dell** (2026-12-14, lab build `ffaa4a9`): NIST 800-88 Purge via NVMe Format → **Erased**,
   level "Purge (vendor-dependent)", test marks all gone. Small screen fixes to follow (step label, progress bar during
   test marks, battery line). Untested on real hardware: SATA, Sanitize, self-encrypting drives.
