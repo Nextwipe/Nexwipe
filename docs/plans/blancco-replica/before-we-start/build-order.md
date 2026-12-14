@@ -29,7 +29,7 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   - [ ] **Result saved to the stick** after a firmware method (diagnostic-log menu entry lists saved results).
   - [ ] **NexWipe SSD method** run once: Format → full random overwrite → Format again → check (~25 min). Expect
         Erased, Purge (vendor-dependent).
-  - [ ] Merge `eraser-m1-boot-detect` to `main` after the CI build is green (no migration, no app code).
+  - [x] Merge `eraser-m1-boot-detect` to `main` after the CI build is green — done 2026-12-14 (`693ea68`, fast-forward).
   Deliberately not tested (decided): pulling the power while the drive erases itself (can break the drive; recovery is
   built and unit-tested); "NIST 800-88 Purge + overwrite" (both halves already proven on the Dell).
   Blocked on hardware (part 4 is built for these, close without them; test when the hardware exists): SATA Secure
@@ -41,8 +41,7 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 - **Part 4 started** (2026-12-11): design written, awaiting owner OK —
   [`2026-12-11-eraser-m1-part4-firmware-erase-design.md`](../../../superpowers/specs/2026-12-11-eraser-m1-part4-firmware-erase-design.md).
   Part 2 still waits for a SATA laptop.
-- **To do — merge:** branch `eraser-m1-boot-detect` holds parts 2–4 work and is **not on `main`** (17 commits ahead on
-  2026-12-11; no migration, no Lovable step). Merge with `git push origin eraser-m1-boot-detect:main` once the owner OKs it.
+- **Merged 2026-12-14:** branch `eraser-m1-boot-detect` (parts 2–4) is on `main` (`693ea68`, fast-forward; no migration, no Lovable step).
 
 ## Where we were (2026-12-01)
 - All owner decisions made ([owner-decisions.md](owner-decisions.md)); AGENTS.md eraser rule applied.
