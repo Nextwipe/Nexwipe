@@ -52,6 +52,13 @@ class Methods(unittest.TestCase):
         self.assertIn("strength is set by the drive maker", r["level_note"])
         self.assertIn("all 0x00", " ".join(r["notes"]))
 
+    def test_steps_have_ended_at(self):
+        for method in ("nist_purge", "nexwipe_ssd"):
+            r = self.run_m(method)
+            self.assertTrue(r["steps"], method)
+            for step in r["steps"]:
+                self.assertRegex(step.get("ended_at", ""), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", (method, step))
+
     def test_fw_returns_random_data(self):
         r = self.run_m("nist_purge", fw=self.fill(None))
         self.assertEqual(r["result"], "Erased", r["reason"])

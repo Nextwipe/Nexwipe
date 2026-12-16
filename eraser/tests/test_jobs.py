@@ -112,6 +112,19 @@ class Runs(Lab):
             self.assertEqual(json.load(f)["drive"]["serial"], "LAB123")
         self.assertEqual(os.listdir(os.path.join(self.state, "resume")), [])
 
+    def test_result_has_clock_times(self):
+        jobs = self.jobs()
+        self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 100, "ERASE", serial_seen="LAB123")["id"])
+        with open(os.path.join(self.state, "results", os.listdir(os.path.join(self.state, "results"))[0])) as f:
+            saved = json.load(f)
+        iso = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$"
+        self.assertRegex(saved["started_at"], iso)
+        self.assertRegex(saved["finished_at"], iso)
+        self.assertLessEqual(saved["started_at"], saved["finished_at"])
+        self.assertTrue(saved["steps"])
+        for step in saved["steps"]:
+            self.assertRegex(step["ended_at"], iso)
+
     def test_unsaveable_stick_still_erases_and_says_why(self):
         os.rmdir(self.state)
         open(self.state, "w").close()  # results folder cannot be made

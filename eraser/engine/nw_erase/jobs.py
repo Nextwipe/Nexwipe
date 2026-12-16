@@ -9,6 +9,7 @@ import time
 
 from . import firmware, methods, wipe
 from .standards import RESUMABLE, STANDARDS, step_names
+from .wipe import utc_iso
 
 DEFAULT_STANDARD = "hmg_is5_lower"  # until the Prepare stick page sets one (plan step 08)
 DEFAULT_VERIFY_PCT = 1
@@ -240,12 +241,12 @@ class Jobs:
         def progress(i, done, total):
             job.update(step=i, done_bytes=done, total_bytes=total or job["total_bytes"])
 
-        unlock_notes, unlock_log = [], []
+        unlock_notes, unlock_log = [], wipe.StepLog()
         try:
             os.makedirs(os.path.join(self.state_dir, "resume"), exist_ok=True)
         except OSError as e:  # wipe.run also notes that resume is off
             unlock_notes.append(f"Progress folder could not be made ({e.strerror}): {writable(self.state_dir)}"[:600])
-        recover_log = []
+        recover_log = wipe.StepLog()
         if os.path.exists(inflight):  # last time the power was cut while this drive erased itself
             job["state_text"] = "Checking the drive after the power cut…"
             try:
@@ -338,7 +339,8 @@ class Jobs:
         self._finish(job, result, notes, log)
 
     def _finish(self, job, result, unlock_notes, unlock_log):
-        result = {"drive": {k: job[k] for k in ("serial", "model", "name")}, **result}
+        result = {"drive": {k: job[k] for k in ("serial", "model", "name")}, **result,
+                  "started_at": utc_iso(job["started"]), "finished_at": utc_iso(time.time())}
         result["notes"] = unlock_notes + (result.get("notes") or [])
         result["steps"] = unlock_log + (result.get("steps") or [])
         try:

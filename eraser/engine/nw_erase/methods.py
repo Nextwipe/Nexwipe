@@ -184,7 +184,7 @@ def run_method(path: str, method: str, drive: dict, verify_pct: float, fw, hidde
     kind, support = kind_of(drive), _support(drive)
     pct = max(10, verify_pct)  # Purge family: at least 10% checked (plan 10 §10.4)
     seed = (rng or random.SystemRandom()).getrandbits(64)
-    errs, log, notes, used = wipe._Errors(error_limit), [], [], []
+    errs, log, notes, used = wipe._Errors(error_limit), wipe.StepLog(), [], []
     reason, done, size, sector = available(method, drive), False, None, None
     try:
         disk = wipe.Disk(path, allow_block_device)

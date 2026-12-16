@@ -66,6 +66,18 @@ def _logical_sector(path: str) -> int:
         return int(f.read())
 
 
+def utc_iso(t: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+class StepLog(list):
+    """A step log that stamps each entry with the clock time it was added (the report shows when each step ended)."""
+    def append(self, entry):
+        if isinstance(entry, dict):
+            entry.setdefault("ended_at", utc_iso(time.time()))
+        super().append(entry)
+
+
 class _Errors:
     def __init__(self, limit: int):
         self.limit, self.write, self.read = limit, [], []
@@ -238,7 +250,7 @@ def run(path: str, standard: str, verify_pct: float = 1, error_limit: int = 5, a
     disk = Disk(path, allow_block_device)
     if standard not in RESUMABLE:
         state_path = None
-    errs, log, notes = _Errors(error_limit), [], []
+    errs, log, notes = _Errors(error_limit), StepLog(), []
     state = state_path and _load(state_path, standard, disk.size)
     if state:
         seed, first, attempt = state["seed"], state["step"], state["attempt"] + 1
