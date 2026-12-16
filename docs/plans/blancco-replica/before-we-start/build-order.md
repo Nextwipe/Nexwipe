@@ -23,6 +23,10 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Erase/Sanitize, NVMe Sanitize, self-encrypting drives, power-cut recovery, eMMC) wait for the owner's team to find
   the hardware. Part 5 and milestone 1 go on without them; they are tested when the hardware arrives.
 - The "drive that cannot be erased" flow (company's answer) belongs to **milestone 2 only**; not tracked in part 5.
+- **5.2 done (2026-12-16):** design approved — [`2026-12-16-eraser-m1-part5-report-and-marker-test-design.md`](../../../superpowers/specs/2026-12-16-eraser-m1-part5-report-and-marker-test-design.md).
+  Owner: milestone 1 closes with "Purge (vendor-dependent)" + marker test PASS on the Dell. Added to **milestone 2**:
+  upload report to the NexWipe cloud, **"Fetch Certificate"** button + certificate layout (company sample if it
+  arrives), signatures, company/customer/technician fields, Save to another stick.
 - **5.1 done (2026-12-16, `b1a97d1`):** image 2,166 MB → 916 MB (NEXWIPE section sized to its contents, 808 MB);
   a lab run builds only the lab image (CI ~9 → ~4.5 min). Also fixed: every image build had failed since `568aa13`
   (start-up check wanted `box.png`, which Debian's spinner theme does not have). CI green: normal 49733353359, lab 49733388347.
