@@ -23,6 +23,9 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Erase/Sanitize, NVMe Sanitize, self-encrypting drives, power-cut recovery, eMMC) wait for the owner's team to find
   the hardware. Part 5 and milestone 1 go on without them; they are tested when the hardware arrives.
 - The "drive that cannot be erased" flow (company's answer) belongs to **milestone 2 only**; not tracked in part 5.
+- **5.1 done (2026-12-16, `b1a97d1`):** image 2,166 MB → 916 MB (NEXWIPE section sized to its contents, 808 MB);
+  a lab run builds only the lab image (CI ~9 → ~4.5 min). Also fixed: every image build had failed since `568aa13`
+  (start-up check wanted `box.png`, which Debian's spinner theme does not have). CI green: normal 49733353359, lab 49733388347.
 
 ## Where we were (2026-12-11)
 - **Part 3 done on real hardware:** the lab stick wiped the Dell Inspiron 3585's 128 GB NVMe twice (2026-12-10):
