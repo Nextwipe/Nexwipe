@@ -9,6 +9,9 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-16
+- Smaller stick image: the visible NEXWIPE section is now sized to its contents (about 0.8 GB instead of a fixed
+  2 GB that was mostly empty), so writing and checking a stick takes less time. A lab build now builds only the
+  lab image.
 - **NexWipe SSD method ran on the Dell for the first time: wipe successful.** It took much longer than expected (the
   full random overwrite on this cheap drive), to be measured and improved.
 - Fixed the start-up screen, which did not work on the Dell: Secure Boot refused the font the stick loaded ("prohibited

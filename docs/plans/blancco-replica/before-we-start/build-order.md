@@ -19,6 +19,10 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   NexWipe SSD method → wipe successful (slow random overwrite, backlog).
 - Working rule from the owner: a build → download → flash → Dell round trip takes 1–2 h, so **one Dell session per
   part**, fixes batched; plan the build-loop speedups (lab-only build, smaller image) at the start of part 5.
+- **External dependency, not a blocker (owner, 2026-12-16):** the hardware-blocked tests (SATA unlocking + Secure
+  Erase/Sanitize, NVMe Sanitize, self-encrypting drives, power-cut recovery, eMMC) wait for the owner's team to find
+  the hardware. Part 5 and milestone 1 go on without them; they are tested when the hardware arrives.
+- The "drive that cannot be erased" flow (company's answer) belongs to **milestone 2 only**; not tracked in part 5.
 
 ## Where we were (2026-12-11)
 - **Part 3 done on real hardware:** the lab stick wiped the Dell Inspiron 3585's 128 GB NVMe twice (2026-12-10):
@@ -30,7 +34,8 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 - **Part 4 CLOSED 2026-12-16 by the owner**, with these carried into the FIRST part 5 Dell session (do them first;
   a failure is a bug to fix before part 5 goes on):
   - [ ] Functional: battery refusal (charger out → ERASE with a firmware method refused).
-  - [ ] Functional: result saved to the stick (diagnostic-log entry lists saved results).
+  - [ ] Functional: result saved to the stick (diagnostic-log entry lists saved results). Owner 2026-12-16: no Mac
+        tools; checked on the Dell (Esc menu) before the next flash if convenient, otherwise proven by the part 5 wipe.
   - [ ] Functional: "Show what would happen" shows steps + command on the Dell.
   - [ ] NexWipe SSD method result photo (level shown) — owner may already have it.
   - [ ] Cosmetic (fixed in 568aa13, rides with the first part 5 build): logo start-up screen, erase window width,

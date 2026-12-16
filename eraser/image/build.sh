@@ -31,7 +31,7 @@ OUT="${ND_OUT:-$HERE/build}"
 ROOT="$OUT/rootfs"
 IMG="$OUT/nexwipe-eraser-preview-${VERSION}-${VARIANT}.img"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date -d "${SNAPSHOT:0:8}" +%s)}"
-ESP_MB=2000   # Chromium + graphics firmware make this image larger than the station's
+ESP_SPARE_MB=256   # free room on NEXWIPE (test list, saved reports); the section is sized to its contents + this
 STATE_MB=64
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -149,6 +149,9 @@ fi
 
 log "Assembling GPT disk image"
 rm -f "$IMG" "$OUT/esp.fat" "$OUT/state.ext4"
+# Sized to what is in it (was a fixed 2000 MB, ~1.4 GB empty): smaller image = faster flashing and checking.
+ESP_MB=$(( $(du -sm "$STAGE" | cut -f1) + ESP_SPARE_MB ))
+log "NEXWIPE section: ${ESP_MB} MB"
 TOTAL_MB=$((ESP_MB + STATE_MB + 2))
 truncate -s "${TOTAL_MB}M" "$IMG"
 sgdisk --clear --disk-guid=4E574552-0000-4000-8000-000000000001 \
