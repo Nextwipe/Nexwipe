@@ -215,6 +215,9 @@ function showSteps() {
   const steps = (forDrive && forDrive[key]) || (s && s.steps);
   $("steps").textContent = steps ? `Steps: ${steps.join(" → ")}` : "";
   $("dry-out").textContent = "";
+  const isMethod = (erase.methods || []).some((m) => m.key === key);
+  $("pct").min = isMethod ? "10" : "1";   // methods always check at least 10% (the engine enforces it too)
+  if (isMethod && Number($("pct").value) < 10) $("pct").value = "10";
 }
 
 function openConfirm(d, cut) {

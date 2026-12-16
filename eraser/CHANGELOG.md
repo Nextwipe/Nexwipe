@@ -8,6 +8,15 @@ erase. A separate **lab stick** erases from the laptop screen, but only test dri
 wiped a real laptop SSD three times (Erased each time). The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
+## 2026-12-16
+- **NexWipe SSD method ran on the Dell for the first time: wipe successful.** It took much longer than expected (the
+  full random overwrite on this cheap drive), to be measured and improved.
+- Fixed the start-up screen, which did not work on the Dell: Secure Boot refused the font the stick loaded ("prohibited
+  by secure boot policy"), so the logo was skipped, and the loader showed three squares because some of its standard
+  pictures were missing. The build now stops if any of them is missing.
+- Fixed the erase window being wider than the screen (the method name was cut off); the check is now set to at
+  least 10% automatically for methods where the drive erases itself.
+
 ## 2026-12-14
 - **Start-up screen instead of a black screen:** right after choosing the USB stick the laptop shows the NexWipe logo
   and "Starting…", then the logo with a spinning loader and "this takes 1–3 minutes, do not remove the stick" until

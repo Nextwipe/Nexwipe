@@ -19,16 +19,23 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   wipe on 2026-12-11: **Erased**, result saved, heat pause 1 min (was 15–19). **Part 3 closed.** Branch `eraser-m1-boot-detect`, not on `main` yet.
 - **Part 4 is NOT closed. Every box below must be ticked first** (checked against the part 4 plan, 2026-12-14).
   On the Dell, with the next lab build:
-  - [ ] Start-up: NexWipe logo instead of a black screen; note how long until the drive screen.
-  - [ ] Screen fixes: step number right ("step 1 of 2" while test marks are written), bar moves, battery line updates
-        within 10 s when the charger is pulled out / plugged in.
+  - [ ] Start-up: NexWipe logo instead of a black screen; note how long until the drive screen. **Failed on build
+        30a5eef (2026-12-16):** "prohibited by secure boot policy" (GRUB font from the stick) and three squares
+        (Plymouth missing pictures). Fixed in the next build; re-test.
+  - [x] Screen fixes: step number right ("step 1 of 4" seen), bar moves, battery line updates when the charger is
+        pulled out — confirmed by the owner 2026-12-16 (build 30a5eef).
+  - [ ] Erase window fits the screen (method name was cut off with a sideways scrollbar on the Dell, 2026-12-16;
+        fixed, checked in Chrome on the Mac); re-check on the Dell.
   - [ ] Drive card: boot-partition and self-encryption notes in plain words (no "exit 136", no "blocked by the system").
   - [ ] **Safety on battery:** charger out → ERASE with a firmware method must be refused ("Plug the laptop into mains
         power…"). Never tried on the real laptop.
-  - [ ] **"Show what would happen"** (dry run): lists the steps and the exact command, erases nothing. Skipped on 14 Dec.
+  - [ ] **"Show what would happen"** (dry run): lists the steps and the exact command, erases nothing. Skipped on 14 Dec;
+        "no" on 16 Dec (likely hidden by the too-wide window; works in Chrome on the Mac). Re-test.
   - [ ] **Result saved to the stick** after a firmware method (diagnostic-log menu entry lists saved results).
-  - [ ] **NexWipe SSD method** run once: Format → full random overwrite → Format again → check (~25 min). Expect
-        Erased, Purge (vendor-dependent).
+  - [ ] **NexWipe SSD method** run once: Format → full random overwrite → Format again → check. Ran 2026-12-16:
+        owner reports wipe successful; result photo (level) still to see. Took far longer than expected (random
+        overwrite ~15 MB/s vs ~100 MB/s for zeros) — measure step times from the diagnostic log and decide on a fix
+        (generate random data while writing; time-left on screen).
   - [x] Merge `eraser-m1-boot-detect` to `main` after the CI build is green — done 2026-12-14 (`693ea68`, fast-forward).
   Deliberately not tested (decided): pulling the power while the drive erases itself (can break the drive; recovery is
   built and unit-tested); "NIST 800-88 Purge + overwrite" (both halves already proven on the Dell).

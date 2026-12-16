@@ -94,12 +94,18 @@ if [[ "$VARIANT" == "lab" ]]; then
 fi
 log "Start-up screen: NexWipe logo and spinner (Plymouth), rebuilt into the initrd"
 rm -rf "$ROOT/usr/share/plymouth/themes/nexwipe"; mkdir -p "$ROOT/usr/share/plymouth/themes/nexwipe"
-cp "$ROOT"/usr/share/plymouth/themes/spinner/throbber-*.png "$ROOT/usr/share/plymouth/themes/nexwipe/"
+# every spinner picture: the two-step loader also needs lock/box/entry/bullet, and without them falls back to text
+cp "$ROOT"/usr/share/plymouth/themes/spinner/*.png "$ROOT/usr/share/plymouth/themes/nexwipe/"
 cp "$HERE/splash/nexwipe.plymouth" "$HERE/splash/watermark.png" "$ROOT/usr/share/plymouth/themes/nexwipe/"
 mount -t proc proc "$ROOT/proc" 2>/dev/null || true
 mount -t sysfs sys "$ROOT/sys" 2>/dev/null || true
 in_root plymouth-set-default-theme -R nexwipe
 umount "$ROOT/proc" "$ROOT/sys" 2>/dev/null || true
+KV="$(ls "$ROOT/boot" | sed -n 's/^vmlinuz-//p' | sort -V | tail -1)"
+INITRD_FILES="$(in_root lsinitramfs "/boot/initrd.img-$KV")"
+for f in nexwipe.plymouth watermark.png lock.png box.png entry.png bullet.png throbber-0001.png; do
+  grep -q "themes/nexwipe/$f\$" <<<"$INITRD_FILES" || { echo "start-up screen: $f missing from the initrd" >&2; exit 1; }
+done
 echo "NW_ERASER_IMAGE=${VERSION}-${VARIANT} SNAPSHOT=${SNAPSHOT}" > "$ROOT/etc/nw-eraser/image-release"
 echo "nexwipe-eraser" > "$ROOT/etc/hostname"
 in_root useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --groups video,render,input nwscreen 2>/dev/null \
@@ -132,7 +138,6 @@ EXTRA=""
 [[ "$VARIANT" == "vm-test" ]] && EXTRA="console=ttyS0,115200 systemd.journald.forward_to_console=1"
 for d in EFI/BOOT EFI/debian boot/grub; do sed "s#@EXTRA@#${EXTRA}#" "$HERE/grub.cfg" > "$STAGE/$d/grub.cfg"; done
 cp "$HERE/splash/nexwipe-grub.png" "$STAGE/boot/grub/nexwipe.png"
-cp "$ROOT/usr/share/grub/unicode.pf2" "$STAGE/boot/grub/" 2>/dev/null || log "No GRUB font: the first screen stays plain text"
 mkdir -p "$STAGE/.disk"; : > "$STAGE/.disk/nexwipe-eraser"   # grub.cfg finds the stick by this file
 if [[ "$VARIANT" == "lab" ]]; then INFO="LAB image: erases only drives listed in lab-serials.txt"; else INFO="detection only, no erasing"; fi
 echo "NexWipe Eraser preview ${VERSION}-${VARIANT} (${INFO})" > "$STAGE/.disk/info"
