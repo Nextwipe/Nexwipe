@@ -17,7 +17,21 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Test serials now go in `nexwipe-lab-serials.txt` on the flashed stick (never in git; repo is public).
 - Lab build `23c68dc` (slow-start fixes, "test list empty" label, NVMe heat limit from WCTEMP) confirmed by a third
   wipe on 2026-12-11: **Erased**, result saved, heat pause 1 min (was 15–19). **Part 3 closed.** Branch `eraser-m1-boot-detect`, not on `main` yet.
-- **Part 4 is NOT closed. Every box below must be ticked first** (checked against the part 4 plan, 2026-12-14).
+- **Part 4 CLOSED 2026-12-16 by the owner**, with these carried into the FIRST part 5 Dell session (do them first;
+  a failure is a bug to fix before part 5 goes on):
+  - [ ] Functional: battery refusal (charger out → ERASE with a firmware method refused).
+  - [ ] Functional: result saved to the stick (diagnostic-log entry lists saved results).
+  - [ ] Functional: "Show what would happen" shows steps + command on the Dell.
+  - [ ] NexWipe SSD method result photo (level shown) — owner may already have it.
+  - [ ] Cosmetic (fixed in 568aa13, rides with the first part 5 build): logo start-up screen, erase window width,
+        drive card notes plain.
+  **Backlog (before milestone 2, not blocking):** faster random overwrite (generate while writing; the Dell wrote
+  random data at ~15 MB/s vs ~100 MB/s for zeros), "time left" on screen.
+  **Build loop speed (do with part 5):** one Dell session per part, not per fix; lab-only CI build on request;
+  shrink the image to its contents so flashing/validation take about half as long.
+  **Blocked on hardware (code built + unit-tested only):** SATA Secure Erase/Sanitize + part 2 unlocking (SATA
+  laptop), NVMe Sanitize (newer NVMe), self-encrypting drive erase (SED drive), power-cut recovery (spare drive), eMMC (not built).
+- History — part 4 checklist as of 2026-12-14 (superseded by the line above):
   On the Dell, with the next lab build:
   - [ ] Start-up: NexWipe logo instead of a black screen; note how long until the drive screen. **Failed on build
         30a5eef (2026-12-16):** "prohibited by secure boot policy" (GRUB font from the stick) and three squares
