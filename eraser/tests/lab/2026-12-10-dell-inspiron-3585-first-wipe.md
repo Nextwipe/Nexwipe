@@ -63,6 +63,16 @@ disposable (OEM key in firmware, owner reinstalls later).
   (3) battery line read once at start-up — showed "4%, not on charger" though the charger was in (the erase start
   check reads power live and was correct; line updated after the scan).
 
+## Run 5: build 30a5eef (2026-12-16) — NexWipe SSD method successful; start-up screen failed
+- NexWipe SSD method (Format → full aperiodic random overwrite → Format → check), 10%: owner reports wipe successful
+  (result photo with level still to see). Random overwrite very slow: ~35% after ~50 min (~15 MB/s; zeros ran
+  ~100 MB/s) — backlog.
+- Confirmed: "step 1 of 4" label, moving bar, battery line updates. Not tried: battery refusal. Dry run: "no"
+  (erase window wider than the screen; fixed in 568aa13).
+- Start-up: GRUB "prohibited by secure boot policy" (font loaded from the stick; Debian's signed GRUB accepts only its
+  built-in font) and Plymouth three squares (theme lacked lock/box/entry/bullet pictures → text fallback). Both fixed
+  in 568aa13 with a build check; to re-check in the first part 5 Dell session.
+
 ## For part 4 (from this test)
 - INFO "Could not check NVMe boot partitions (blocked by the system)" and "Could not read self-encrypting drive state:
   exit 136: NVME Security Command Error:16386": make both checks work (firmware erase needs them) and word the notes

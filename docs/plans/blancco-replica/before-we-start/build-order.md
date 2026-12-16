@@ -10,7 +10,17 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 - Test lab collected and labelled ([test-lab.md](test-lab.md)).
 - Safety rules agreed and the AGENTS.md change approved ([safety-rules.md](safety-rules.md), plan step 18).
 
-## Where we are (2026-12-11)
+## Where we are (2026-12-16) — START HERE in a new session
+- **Parts 1–4 of milestone 1 are closed; everything is on `main` (`6e33fc5`).** Next: **part 5** (report saved to the
+  stick + independent marker test), the last part of milestone 1.
+- **First thing in the first part 5 Dell session:** the checks carried over from part 4 (list below: battery refusal,
+  result saved, dry run, NexWipe SSD result photo, glance at logo/window/notes).
+- Part 4 proven on the Dell (2026-12-14/16): NIST 800-88 Purge (NVMe Format) → Erased, Purge (vendor-dependent);
+  NexWipe SSD method → wipe successful (slow random overwrite, backlog).
+- Working rule from the owner: a build → download → flash → Dell round trip takes 1–2 h, so **one Dell session per
+  part**, fixes batched; plan the build-loop speedups (lab-only build, smaller image) at the start of part 5.
+
+## Where we were (2026-12-11)
 - **Part 3 done on real hardware:** the lab stick wiped the Dell Inspiron 3585's 128 GB NVMe twice (2026-12-10):
   **Erased** both times (HMG IS5 Lower, 100% then 1% checked). Heat pause worked (15–19 min). Evidence:
   [`eraser/tests/lab/2026-12-10-dell-inspiron-3585-first-wipe.md`](../../../../eraser/tests/lab/2026-12-10-dell-inspiron-3585-first-wipe.md).
@@ -92,9 +102,9 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 |---|---|---|
 | 1 | Eraser stick boots, graphical screen lists all drives + warnings (no erasing) — **done 2026-11-30** | Tested on the Dell Inspiron 3585 |
 | 2 | Unlocking: freeze-lock sleep/wake, HPA/DCO removal — **built 2026-12-01, needs a SATA laptop to test** | Yes (freeze lock only happens on real laptops) |
-| 3 | Overwrite engine + NIST Clear + verification + result rules, on virtual disks first — **engine core done 2026-12-01** | Virtual first, then a DISPOSABLE drive |
-| 4 | Firmware commands (ATA Secure Erase/Sanitize, NVMe Format/Sanitize) + NIST Purge + NexWipe SSD method | Yes, DISPOSABLE drives |
-| 5 | Report saved to the stick + independent marker test | Yes |
+| 3 | Overwrite engine + NIST Clear + verification + result rules, on virtual disks first — **closed 2026-12-11** (3 real wipes on the Dell) | Virtual first, then a DISPOSABLE drive |
+| 4 | Firmware commands (ATA Secure Erase/Sanitize, NVMe Format/Sanitize) + NIST Purge + NexWipe SSD method — **closed 2026-12-16** (NVMe proven on the Dell; SATA/Sanitize/SED need hardware) | Yes, DISPOSABLE drives |
+| 5 | Report saved to the stick + independent marker test — **next** | Yes |
 
 ## Milestone 1 — First real wipe of a Windows laptop (≈ months 1–3)
 Build the V1 rows of:
