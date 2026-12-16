@@ -120,7 +120,7 @@ class RecipeTest(unittest.TestCase):
         self.assertIn("loadfont unicode", g)            # built-in font: a font file from the stick is refused under
         self.assertNotIn("loadfont /", g)               # Secure Boot (Dell, 2026-12-16)
         b = read("build.sh")
-        self.assertIn("themes/spinner/*.png", b)         # lock/box/entry/bullet too, or Plymouth shows three squares
+        self.assertIn("themes/spinner/*.png", b)         # lock/entry/bullet too, or Plymouth shows three squares
         self.assertIn("missing from the initrd", b)
         for f in ("splash/nexwipe-grub.png", "splash/watermark.png"):
             with open(os.path.join(IMAGE, f), "rb") as fh:

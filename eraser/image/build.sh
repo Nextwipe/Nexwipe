@@ -94,7 +94,8 @@ if [[ "$VARIANT" == "lab" ]]; then
 fi
 log "Start-up screen: NexWipe logo and spinner (Plymouth), rebuilt into the initrd"
 rm -rf "$ROOT/usr/share/plymouth/themes/nexwipe"; mkdir -p "$ROOT/usr/share/plymouth/themes/nexwipe"
-# every spinner picture: the two-step loader also needs lock/box/entry/bullet, and without them falls back to text
+# every spinner picture: the two-step loader also needs lock/entry/bullet, else it falls back to text
+# (Debian's own spinner theme, copied here, has no box.png - it is not needed)
 cp "$ROOT"/usr/share/plymouth/themes/spinner/*.png "$ROOT/usr/share/plymouth/themes/nexwipe/"
 cp "$HERE/splash/nexwipe.plymouth" "$HERE/splash/watermark.png" "$ROOT/usr/share/plymouth/themes/nexwipe/"
 mount -t proc proc "$ROOT/proc" 2>/dev/null || true
@@ -103,7 +104,7 @@ in_root plymouth-set-default-theme -R nexwipe
 umount "$ROOT/proc" "$ROOT/sys" 2>/dev/null || true
 KV="$(ls "$ROOT/boot" | sed -n 's/^vmlinuz-//p' | sort -V | tail -1)"
 INITRD_FILES="$(in_root lsinitramfs "/boot/initrd.img-$KV")"
-for f in nexwipe.plymouth watermark.png lock.png box.png entry.png bullet.png throbber-0001.png; do
+for f in nexwipe.plymouth watermark.png lock.png entry.png bullet.png throbber-0001.png; do
   grep -q "themes/nexwipe/$f\$" <<<"$INITRD_FILES" || { echo "start-up screen: $f missing from the initrd" >&2; exit 1; }
 done
 echo "NW_ERASER_IMAGE=${VERSION}-${VARIANT} SNAPSHOT=${SNAPSHOT}" > "$ROOT/etc/nw-eraser/image-release"

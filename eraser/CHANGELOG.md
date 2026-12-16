@@ -9,6 +9,8 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-16
+- Fixed the stick build, which had stopped since the start-up screen fix: its check asked for a picture the
+  standard Debian loader does not have (and does not need).
 - Smaller stick image: the visible NEXWIPE section is now sized to its contents (about 0.8 GB instead of a fixed
   2 GB that was mostly empty), so writing and checking a stick takes less time. A lab build now builds only the
   lab image.
