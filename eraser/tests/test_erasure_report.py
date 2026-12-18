@@ -67,6 +67,25 @@ class Report(unittest.TestCase):
         self.assertEqual(again.data()["report_id"], s.data()["report_id"])
         self.assertEqual(again.data()["drives"][0]["result"], "Interrupted — not erased")
 
+    def test_interrupted_written_to_stick_at_restart(self):
+        self.session().drive_started(job())
+        self.session()  # engine restarted; the stick then goes to another laptop or is switched off
+        folder = os.path.join(self.tmp.name, "reports")
+        name = next(f for f in os.listdir(folder) if f.endswith("_report.json"))
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["drives"][0]["result"], "Interrupted — not erased")
+
+    def test_no_serial_laptops_never_share_a_report(self):
+        self.scan = scan(serial=None)
+        s = self.session()
+        s.drive_started(job())
+        first = s.data()["report_id"]
+        s.drive_started(job("TESTSN00003", "Spare HDD", "sda"))  # same engine run: same laptop
+        self.assertEqual(s.data()["report_id"], first)
+        again = self.session()  # next start-up: may be another white-box laptop
+        again.drive_started(job())
+        self.assertNotEqual(again.data()["report_id"], first)
+
     def test_resume_updates_same_entry(self):
         self.session().drive_started(job())
         again = self.session()

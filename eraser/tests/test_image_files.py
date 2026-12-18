@@ -62,6 +62,11 @@ class VerifyImageTest(unittest.TestCase):
         self.assertIn('"/report"', js)
         self.assertIn('"/api/report"', js)
 
+    def test_report_button_follows_saved_report(self):
+        js = open(os.path.join(IMAGE, "..", "screen", "app.js")).read()
+        self.assertIn("reportExists", js)  # after a restart the button still opens the kept report
+        self.assertIn("not changed since the stick started", js)
+
     def test_lab_build_bits(self):
         b = read("build.sh")
         self.assertIn('if [[ "$VARIANT" == "lab" ]]; then', b)

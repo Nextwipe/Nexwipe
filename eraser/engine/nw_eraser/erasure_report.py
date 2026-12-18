@@ -84,7 +84,14 @@ class Session:
         self.visible_dir = visible_dir
         self.lock = threading.Lock()
         self._status = {"saved_to": None, "error": None}
+        self._changed = False
         self.s = self._load()
+        self._fresh = True  # no drive started yet in this engine run
+        if self._changed:  # a drive was cut off: the copies on the stick must say so now, not "In progress"
+            try:
+                self._save()
+            except OSError:
+                pass
 
     def _load(self):
         try:
@@ -94,6 +101,7 @@ class Session:
             return None
         for e in s.get("entries", []):  # this engine just started: nothing can still be running
             if e.get("result") == IN_PROGRESS:
+                self._changed = True
                 e["result"], e["reason"] = INTERRUPTED, "The erase was cut off (restart or power cut) before it finished."
         return s
 
@@ -113,7 +121,9 @@ class Session:
         serial = laptop["serial"]["value"]
         if self.s is not None and not laptop["model"]["value"] and not serial:
             return  # no laptop data right now (a rescan is running): keep this session and what it knows
-        if self.s is None or self.s.get("laptop_serial") != serial:
+        # A laptop without a readable serial cannot be told apart from the next one: such a laptop gets a new report
+        # at its first drive of each start-up, so two white-box laptops never share one.
+        if self.s is None or self.s.get("laptop_serial") != serial or (serial is None and self._fresh):
             t = self.now()
             self.s = {"report_id": self.new_id(), "created_at": _iso(t), "laptop_serial": serial, "entries": []}
         self.s.update(laptop=laptop, laptop_warnings=warnings, updated_at=_iso(self.now()),
@@ -133,6 +143,7 @@ class Session:
     def drive_started(self, job: dict) -> None:
         with self.lock:
             self._ensure()
+            self._fresh = False
             e = self._entry(job)
             e.clear()
             e.update(serial=job.get("serial"), model=job.get("model"), name=job.get("name"),

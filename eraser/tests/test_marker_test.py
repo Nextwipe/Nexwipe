@@ -65,6 +65,14 @@ class RealFiles(unittest.TestCase):
         self.assertIn(text, png)
 
 
+class Verdict(unittest.TestCase):
+    def test_pass_only_when_photorec_finished_clean(self):
+        self.assertTrue(M.passed(0, 0))
+        self.assertFalse(M.passed(0, None))   # PhotoRec crashed or did not finish
+        self.assertFalse(M.passed(1, 0))
+        self.assertFalse(M.passed(0, 2))
+
+
 class Drives(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -96,6 +104,14 @@ class Drives(unittest.TestCase):
         self.assertEqual(self.names("/dev/sdc1 /cdrom iso9660 ro 0 0\n"), ["nvme0n1"])
         d = M.internal_drives(self.sys, "", self.udev)[0]
         self.assertEqual((d["serial"], d["model"], d["size"]), ("TESTSN00002", "Disk", 250069680 * 512))
+
+    def test_drives_in_use_without_a_mount_line_excluded(self):
+        self.disk("nvme0n1", "pci0000:00/nvme/nvme0", dev="259:0")
+        self.disk("sda", "pci0000:00/ata1/host1", dev="8:0")      # LVM / LUKS holds its partition
+        self.disk("sdb", "pci0000:00/ata2/host2", dev="8:16")     # swap on a partition
+        os.makedirs(os.path.join(self.sys, "sda", "sda2", "holders", "dm-0"))
+        self.assertEqual([d["name"] for d in M.internal_drives(self.sys, "", self.udev,
+                          swaps="Filename Type Size Used Priority\n/dev/sdb3 partition 1 0 -2\n")], ["nvme0n1"])
 
     def test_loop_only_with_switch(self):
         self.disk("loop0", "virtual/block", dev="7:0")

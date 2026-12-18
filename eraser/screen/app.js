@@ -124,6 +124,7 @@ async function poll(rescan) {
 // ---- erasing (lab stick only) ------------------------------------------------------------------------------
 const drivesById = {};
 let erase = { enabled: false }, target = null;
+let reportExists = false;  // after a restart there are no jobs, but the kept report must still open
 const pctOf = (j) => (j.total_bytes ? Math.min(100, Math.floor((100 * j.done_bytes) / j.total_bytes)) : 0);
 
 async function post(path, body) {
@@ -172,7 +173,7 @@ function alertLine(driveId, text) {
 
 function renderErase() {
   document.body.classList.toggle("lab", !!erase.lab_image);
-  $("report-btn").hidden = !(erase.jobs || []).length;
+  $("report-btn").hidden = !((erase.jobs || []).length || reportExists);
   if (erase.enabled) {
     $("badge").textContent = "LAB BUILD · erases only listed test drives";
     $("banner").textContent = "Lab stick: it can erase only the test drives on its list. Never use it on a customer's laptop.";
@@ -276,10 +277,12 @@ $("report-btn").addEventListener("click", async () => {
   try { st = await (await fetch("/api/report", { cache: "no-store" })).json(); } catch (e) { /* shown below */ }
   $("report-saved").className = st.error ? "bad" : "";
   $("report-saved").textContent = !st.exists ? "No report yet: it is written when a drive starts erasing."
-    : st.error ? st.error : `Saved to the stick: ${st.saved_to}`;
+    : st.error ? st.error : st.saved_to ? `Saved to the stick: ${st.saved_to}`
+    : "Report kept on the stick (not changed since the stick started).";
   $("report-frame").src = st.exists ? "/report" : "about:blank";
   $("report").showModal();
 });
 $("report-back").addEventListener("click", () => $("report").close());
 poll(false);
+fetch("/api/report", { cache: "no-store" }).then((r) => r.json()).then((st) => { reportExists = !!st.exists; renderErase(); }, () => {});
 loadErase().then(() => { if (erase.lab_image) setInterval(loadErase, 1500); });

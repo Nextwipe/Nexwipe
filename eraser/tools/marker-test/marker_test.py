@@ -37,10 +37,19 @@ def _read(path):
         return ""
 
 
-def internal_drives(sys_block="/sys/block", mounts=None, udev="/run/udev/data", allow_loop=False) -> list:
-    """Whole disks that may be filled/checked: not USB, not removable, nothing on them mounted."""
+def _held(base: str, name: str) -> bool:
+    """In use without a mount line: LVM, LUKS or RAID holds the disk or one of its partitions."""
+    dirs = [base] + [os.path.join(base, p) for p in os.listdir(base) if p.startswith(name)]
+    return any(os.listdir(os.path.join(d, "holders")) for d in dirs if os.path.isdir(os.path.join(d, "holders")))
+
+
+def internal_drives(sys_block="/sys/block", mounts=None, udev="/run/udev/data", allow_loop=False, swaps=None) -> list:
+    """Whole disks that may be filled/checked: not USB, not removable, nothing on them mounted, held or swapped to."""
     if mounts is None:
         mounts = _read("/proc/mounts")
+    if swaps is None:
+        swaps = _read("/proc/swaps")
+    mounts += "\n" + "\n".join(line for line in swaps.splitlines() if line.startswith("/dev/"))
     mounted = {line.split()[0] for line in mounts.splitlines() if line.startswith("/dev/")}
     out = []
     for name in sorted(os.listdir(sys_block)):
@@ -49,7 +58,7 @@ def internal_drives(sys_block="/sys/block", mounts=None, udev="/run/udev/data", 
         base = os.path.join(sys_block, name)
         if _read(os.path.join(base, "removable")) != "0" or "/usb" in os.path.realpath(base):
             continue
-        if any(m == f"/dev/{name}" or m.startswith(f"/dev/{name}p") or (m.startswith(f"/dev/{name}") and
+        if _held(base, name) or any(m == f"/dev/{name}" or m.startswith(f"/dev/{name}p") or (m.startswith(f"/dev/{name}") and
                m[len(name) + 5:].isdigit()) for m in mounted):
             continue
         serial = ""
@@ -87,6 +96,11 @@ def search(path: str, chunk: int = 4 << 20) -> tuple:
             tail = buf[-(len(MARK) - 1):]  # a marker cut by the read boundary is found in the next round
             offset += len(data)
     return count, first
+
+
+def passed(markers: int, recovered) -> bool:
+    """PASS only when no marker is on the drive AND PhotoRec finished and brought back no marked file."""
+    return markers == 0 and recovered == 0
 
 
 def _block(tag: str) -> bytes:
@@ -193,8 +207,9 @@ def check() -> int:
         return 2
     else:
         out = tempfile.mkdtemp(prefix="nw-photorec-")
-        subprocess.run(["photorec", "/log", "/d", os.path.join(out, "rec"), "/cmd", d["dev"],
-                        "partition_none,fileopt,everything,enable,search"], check=False, stdin=subprocess.DEVNULL)
+        rc = subprocess.run(["photorec", "/log", "/d", os.path.join(out, "rec"), "/cmd", d["dev"],
+                             "partition_none,fileopt,everything,enable,search"], check=False,
+                            stdin=subprocess.DEVNULL).returncode
         recovered = 0
         for root, _, files in os.walk(out):
             for name in files:
@@ -203,11 +218,17 @@ def check() -> int:
                     recovered += 1
         shutil.rmtree(out, ignore_errors=True)
         print(f"  files PhotoRec brought back that hold markers: {recovered}")
-    ok = count == 0 and not recovered
+        if rc != 0:
+            print(f"  PhotoRec did not finish (exit {rc}): the check is not complete")
+            recovered = None
+    skipped = os.environ.get("NWMARK_NO_PHOTOREC") == "1" and ALLOW_LOOP
+    ok = passed(count, 0 if skipped else recovered)
     lines = [f"NexWipe marker test {time.strftime('%Y-%m-%d %H:%M:%S')}", f"drive {d['model']} serial …{d['serial'][-4:]}",
              f"markers found on the drive: {count}", f"first offsets: {first}",
-             f"recovered files holding markers: {recovered if recovered is not None else 'not run'}",
-             "RESULT: PASS (no marker found)" if ok else "RESULT: FAIL (markers found — data remains)"]
+             f"recovered files holding markers: {recovered if recovered is not None else 'PhotoRec did not finish'}",
+             "RESULT: PASS (no marker found)" if ok else
+             "RESULT: FAIL (markers found — data remains)" if count or recovered else
+             "RESULT: NOT COMPLETE (PhotoRec did not finish — run the check again)"]
     report = os.path.expanduser(f"~{os.environ.get('SUDO_USER', '')}/nwmark-check-{time.strftime('%Y%m%d-%H%M%S')}.txt")
     try:
         with open(report, "w") as f:
