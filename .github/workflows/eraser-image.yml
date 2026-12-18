@@ -35,6 +35,13 @@ jobs:
         working-directory: eraser
         run: sudo python3 tests/kernel_check.py
 
+      - name: Marker test on a loop disk (fill -> FAIL, zero -> PASS; Ubuntu-side lab tool, not part of the stick)
+        working-directory: eraser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends testdisk parted
+          sudo timeout 900 bash tests/marker_ci.sh
+
       - name: Install build tools
         run: |
           sudo apt-get update

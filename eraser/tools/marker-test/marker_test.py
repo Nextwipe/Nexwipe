@@ -172,7 +172,7 @@ def check() -> int:
     else:
         out = tempfile.mkdtemp(prefix="nw-photorec-")
         subprocess.run(["photorec", "/log", "/d", os.path.join(out, "rec"), "/cmd", d["dev"],
-                        "partition_none,fileopt,everything,enable,search"], check=False)
+                        "partition_none,fileopt,everything,enable,search"], check=False, stdin=subprocess.DEVNULL)
         recovered = 0
         for root, _, files in os.walk(out):
             for name in files:
