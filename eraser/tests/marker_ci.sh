@@ -12,7 +12,8 @@ export NWMARK_ALLOW_LOOP=1 NWMARK_SERIAL="$(basename "$DEV")" HOME=/root
 
 python3 "$TOOL" fill | tail -3
 
-set +e; python3 "$TOOL" check | tee /tmp/check1.txt; rc=$?; set -e
+# PhotoRec is forced here (test switch) to prove its command line; on a real filled drive it is skipped.
+set +e; NWMARK_FORCE_PHOTOREC=1 python3 "$TOOL" check | tee /tmp/check1.txt; rc=$?; set -e
 [[ $rc -eq 1 ]] || { echo "MARKER CI: check after fill should FAIL (exit 1), got $rc"; exit 1; }
 grep -Eq "markers found on the drive: [1-9]" /tmp/check1.txt || { echo "MARKER CI: no markers seen after fill"; exit 1; }
 grep -Eq "files PhotoRec brought back that hold markers: [1-9]" /tmp/check1.txt \

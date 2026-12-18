@@ -72,6 +72,11 @@ class Verdict(unittest.TestCase):
         self.assertFalse(M.passed(1, 0))
         self.assertFalse(M.passed(0, 2))
 
+    def test_photorec_only_when_drive_looks_clean(self):
+        # Dell 2026-12-18: PhotoRec on a filled drive recovered ~1,500 files into RAM-backed /tmp and froze Ubuntu.
+        self.assertTrue(M.photorec_needed(0))
+        self.assertFalse(M.photorec_needed(189175))
+
 
 class Drives(unittest.TestCase):
     def setUp(self):

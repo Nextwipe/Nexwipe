@@ -9,6 +9,8 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-18
+- Marker test: the check no longer runs the recovery tool when markers are already found (the result is FAIL
+  anyway); on the Dell it had filled the memory with ~1,500 recovered files and frozen Ubuntu.
 - Review fixes: after a restart the report on the stick is rewritten at once to say "Interrupted — not erased";
   laptops without a readable serial number never share a report; the Report button still works after a restart.
   Marker test: never offers a drive that is in use (LVM, encryption, swap) and never says PASS if PhotoRec did not finish.

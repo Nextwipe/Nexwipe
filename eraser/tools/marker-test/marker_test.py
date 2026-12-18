@@ -103,6 +103,12 @@ def passed(markers: int, recovered) -> bool:
     return markers == 0 and recovered == 0
 
 
+def photorec_needed(markers: int) -> bool:
+    """Markers on the drive already mean FAIL. PhotoRec would then recover thousands of files into Ubuntu's
+    RAM-backed /tmp and freeze the laptop (Dell, 2026-12-18), so it runs only when the drive looks clean."""
+    return markers == 0
+
+
 def _block(tag: str) -> bytes:
     return (MARK + tag.encode()).ljust(BLOCK, b".")
 
@@ -202,6 +208,8 @@ def check() -> int:
     recovered = None
     if os.environ.get("NWMARK_NO_PHOTOREC") == "1" and ALLOW_LOOP:
         print("  PhotoRec skipped (test run)")
+    elif not photorec_needed(count) and not (ALLOW_LOOP and os.environ.get("NWMARK_FORCE_PHOTOREC") == "1"):
+        print("  PhotoRec not run: markers are already on the drive, so the result is FAIL")
     elif not shutil.which("photorec"):
         print("  PhotoRec is not installed: run  sudo apt install testdisk  and check again.")
         return 2
