@@ -19,6 +19,7 @@ Only on **DISPOSABLE lab drives**: `fill` destroys everything on the chosen driv
    holding a marker. Any hit = FAIL, whatever the NexWipe report said. Photograph it.
 
 What it writes: marker blocks (`NWMARK-<run>-…`, 4 KiB each) at the start, the end and 1,000 points across the
-drive, then a new partition with files filling 80% of it, every 4 KiB block starting with a marker; every fifth
-file starts like a photo/PDF/Word file so recovery tools have something to find. `check` counts any `NWMARK-` from
+drive, then a new partition with files filling 80% of it, every 4 KiB block starting with a marker; next to each
+file sit a small real PDF, PNG picture and Word-style (ZIP) file holding markers, so recovery tools have real files
+to find. `check` counts any `NWMARK-` from
 any run. Only internal drives are offered: USB sticks, removable drives and anything mounted (the Ubuntu stick) never.

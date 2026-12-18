@@ -43,6 +43,28 @@ class Search(unittest.TestCase):
         self.assertEqual((count, len(first), first[1]), (50, 20, 4096))
 
 
+class RealFiles(unittest.TestCase):
+    def test_real_files_are_valid_and_hold_markers(self):
+        import io, struct, zipfile, zlib
+        text = b"NWMARK-ab12-f0-b0".ljust(8192, b".")
+        z = zipfile.ZipFile(io.BytesIO(M.real_file("zip", text)))
+        self.assertEqual(z.read("word/document.xml"), text)
+        pdf = M.real_file("pdf", text)
+        self.assertTrue(pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF") and text in pdf)
+        x = int(pdf.split(b"startxref\n")[1].split(b"\n")[0])
+        self.assertTrue(pdf[x:].startswith(b"xref"))
+        png, i, kinds = M.real_file("png", text), 8, []
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        while i < len(png):
+            n = struct.unpack(">I", png[i:i + 4])[0]
+            t, d = png[i + 4:i + 8], png[i + 8:i + 8 + n]
+            self.assertEqual(struct.unpack(">I", png[i + 8 + n:i + 12 + n])[0], zlib.crc32(t + d))
+            kinds.append(t)
+            i += 12 + n
+        self.assertEqual(kinds, [b"IHDR", b"tEXt", b"IDAT", b"IEND"])
+        self.assertIn(text, png)
+
+
 class Drives(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

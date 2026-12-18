@@ -8,19 +8,22 @@ Only internal drives are offered (no USB, no removable, nothing mounted — so n
 operator must type the drive's serial number exactly. Use only on DISPOSABLE lab drives.
 Design: docs/superpowers/specs/2026-12-16-eraser-m1-part5-report-and-marker-test-design.md
 """
+import io
 import os
 import secrets
+import struct
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import zipfile
+import zlib
 
 MARK = b"NWMARK-"
 BLOCK = 4096
 FILE_MB = 64
 RAW_POINTS = 1000
-HEADERS = (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00", b"\x89PNG\r\n\x1a\n", b"%PDF-1.7\n", b"PK\x03\x04")  # JPEG PNG PDF DOCX
 SKIP = ("ram", "sr", "zram", "dm-", "md", "fd", "nbd")
 # Test switch: only the CI test sets it, and even then only loop devices (files posing as disks) are accepted.
 ALLOW_LOOP = os.environ.get("NWMARK_ALLOW_LOOP") == "1"
@@ -90,6 +93,25 @@ def _block(tag: str) -> bytes:
     return (MARK + tag.encode()).ljust(BLOCK, b".")
 
 
+def real_file(kind: str, text: bytes) -> bytes:
+    """A small but complete PDF, PNG or ZIP (Word documents are ZIPs) holding the marker text, so recovery tools
+    (PhotoRec checks a file's structure, not only its first bytes) treat it as a real file."""
+    if kind == "pdf":
+        body = b"%PDF-1.4\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Kids[]/Count 0>> endobj\n"
+        body += b"3 0 obj <</Length %d>> stream\n" % len(text) + text + b"\nendstream endobj\n"
+        xref = len(body)
+        return body + b"xref\n0 1\n0000000000 65535 f \ntrailer <</Size 4/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % xref
+    if kind == "png":
+        def chunk(t, d):
+            return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+                + chunk(b"tEXt", b"Comment\0" + text) + chunk(b"IDAT", zlib.compress(b"\0\0")) + chunk(b"IEND", b""))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("word/document.xml", text)
+    return buf.getvalue()
+
+
 def _run(*argv):
     print("  $ " + " ".join(argv), flush=True)
     subprocess.run(argv, check=True)
@@ -136,15 +158,15 @@ def fill() -> int:
     try:
         st = os.statvfs(mnt)
         target = int(st.f_blocks * st.f_frsize * 0.8)
-        while written + (FILE_MB << 20) <= target:
-            head = HEADERS[(n // 5) % len(HEADERS)] if n % 5 == 0 else b""
-            blocks = [_block(f"{run}-f{n}-b{k}") for k in range(FILE_MB * 256)]
-            if head:
-                blocks[0] = head + blocks[0][:BLOCK - len(head)]
-            ext = (".jpg", ".png", ".pdf", ".docx")[(n // 5) % 4] if head else ".bin"
-            with open(os.path.join(mnt, f"nwmark-{n:06d}{ext}"), "wb") as f:
-                f.write(b"".join(blocks))
-            written += FILE_MB << 20
+        step = (FILE_MB + 3) << 20  # one 64 MiB file + three 1 MiB real-format files
+        while written + step <= target:
+            blocks = b"".join(_block(f"{run}-f{n}-b{k}") for k in range(FILE_MB * 256))
+            with open(os.path.join(mnt, f"nwmark-{n:06d}.bin"), "wb") as f:
+                f.write(blocks)
+            for kind, ext in (("pdf", ".pdf"), ("png", ".png"), ("zip", ".docx")):  # 1 MiB of markers in each
+                with open(os.path.join(mnt, f"nwmark-{n:06d}{ext}"), "wb") as f:
+                    f.write(real_file(kind, blocks[:1 << 20]))
+            written += step
             n += 1
             if n % 50 == 0:
                 print(f"  {written / 1e9:.1f} GB written", flush=True)
