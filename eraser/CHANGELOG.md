@@ -9,6 +9,8 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-18
+- New marker test tool (runs from an Ubuntu stick, not part of any NexWipe stick): fills a test drive with
+  secret marker words and photo/document-like files, and afterwards reads every byte to prove none survived the erase.
 - Lab stick: the visible NEXWIPE part now has a "reports" folder the stick can write its reports into (with a note
   to copy them off before reflashing). The normal stick stays read-only. The diagnostic log lists the reports.
 - The lab stick now writes the report automatically when each drive starts and finishes, and the laptop screen
