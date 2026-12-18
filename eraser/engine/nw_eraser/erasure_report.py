@@ -8,6 +8,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -29,19 +30,60 @@ def _known(value, why: str) -> dict:
 
 
 def _write(path: str, text: str) -> None:
+    """Temp file, flushed to the stick, renamed over the old one, then the folder flushed: a power cut leaves either
+    the old or the new file (plus at worst a stray .tmp), never half a report."""
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(tmp, path)
+    try:
+        fd = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass  # some file systems cannot flush a folder; the file itself is already flushed
+
+
+def file_stem(created_at: str, laptop_serial) -> str:
+    """<yyyymmdd>_<hhmmss>_<laptop serial>_report (Blancco's default pattern plus the serial)."""
+    stamp = re.sub(r"[^0-9T]", "", created_at or "").replace("T", "_")[:15] or "unknown-time"
+    serial = re.sub(r"[^A-Za-z0-9._-]", "_", str(laptop_serial).strip())[:64] if laptop_serial else "unknown-serial"
+    return f"{stamp}_{serial}_report"
+
+
+def save(data: dict, page: str, hidden_dir: str, visible_dir) -> dict:
+    """Hidden NW-ERASER copy first (journaled, power-cut safe; failures there raise), then the visible NEXWIPE copy
+    (never raises: the reason goes to the screen)."""
+    stem = file_stem(data.get("created_at"), ((data.get("laptop") or {}).get("serial") or {}).get("value"))
+    body = json.dumps(data, indent=1, ensure_ascii=False)
+    os.makedirs(hidden_dir, exist_ok=True)
+    _write(os.path.join(hidden_dir, stem + ".json"), body)
+    _write(os.path.join(hidden_dir, stem + ".html"), page)
+    if not visible_dir:
+        return {"saved_to": None, "error": "Report could not be saved to the stick: no visible stick section on this stick"}
+    try:
+        if not os.path.isdir(visible_dir):
+            raise OSError(f"folder {visible_dir} not found")
+        _write(os.path.join(visible_dir, stem + ".json"), body)
+        _write(os.path.join(visible_dir, stem + ".html"), page)
+    except OSError as e:
+        return {"saved_to": None, "error": f"Report could not be saved to the stick: {e.strerror or e}"[:300]}
+    return {"saved_to": "reports/" + stem + ".html", "error": None}
 
 
 class Session:
     def __init__(self, state_dir: str, scan, lab: bool, image_release: str, now=time.time,
-                 new_id=lambda: str(uuid.uuid4())):
+                 new_id=lambda: str(uuid.uuid4()), visible_dir=None):
         self.dir = os.path.join(state_dir, "reports")
         self.path = os.path.join(self.dir, "session.json")
         self.scan, self.lab, self.image, self.now, self.new_id = scan, lab, image_release, now, new_id
+        self.visible_dir = visible_dir
         self.lock = threading.Lock()
+        self._status = {"saved_to": None, "error": None}
         self.s = self._load()
 
     def _load(self):
@@ -115,10 +157,19 @@ class Session:
     def _save(self) -> None:
         os.makedirs(self.dir, exist_ok=True)
         _write(self.path, json.dumps(self.s, indent=1, ensure_ascii=False))
+        data = self._data()
+        self._status = save(data, render_html(data), self.dir, self.visible_dir)
+
+    def status(self) -> dict:
+        with self.lock:
+            return dict(self._status)
 
     def data(self) -> dict:
         with self.lock:
-            s = json.loads(json.dumps(self.s or {}))
+            return self._data()
+
+    def _data(self) -> dict:
+        s = json.loads(json.dumps(self.s or {}))
         by_serial = {d.get("serial"): d for d in s.get("scanned", [])}
         drives = []
         for e in s.get("entries", []):

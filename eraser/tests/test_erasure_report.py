@@ -151,5 +151,65 @@ class Report(unittest.TestCase):
         self.assertIn("smartctl hung", d["laptop"]["serial"]["unknown"])
 
 
+
+class Saving(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.state = os.path.join(self.tmp.name, "state")
+        self.visible = os.path.join(self.tmp.name, "stick", "reports")
+        os.makedirs(self.visible)
+
+    def run_one(self, visible):
+        s = R.Session(self.state, scan=lambda: scan(), lab=True, image_release="x", visible_dir=visible,
+                      now=lambda: 1797600000.0)  # 2026-12-18 13:20:00 UTC
+        s.drive_started(job())
+        s.drive_finished(job(), result())
+        return s
+
+    def names(self, d):
+        return sorted(f for f in os.listdir(d) if f != "session.json")
+
+    def test_save_both(self):
+        s = self.run_one(self.visible)
+        want = ["20261218_132000_TESTSN00001_report.html", "20261218_132000_TESTSN00001_report.json"]
+        self.assertEqual(self.names(self.visible), want)
+        self.assertEqual(self.names(os.path.join(self.state, "reports")), want)
+        with open(os.path.join(self.visible, want[1]), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["drives"][0]["result"], "Erased")
+        self.assertEqual(s.status(), {"saved_to": "reports/" + want[0], "error": None})
+
+    def test_visible_readonly(self):
+        os.chmod(self.visible, 0o500)
+        self.addCleanup(os.chmod, self.visible, 0o700)
+        s = self.run_one(self.visible)
+        self.assertEqual(len(self.names(os.path.join(self.state, "reports"))), 2)
+        self.assertIsNone(s.status()["saved_to"])
+        self.assertTrue(s.status()["error"].startswith("Report could not be saved to the stick:"), s.status())
+
+    def test_visible_missing(self):
+        s = self.run_one(os.path.join(self.tmp.name, "no-stick", "reports"))
+        self.assertTrue(s.status()["error"].startswith("Report could not be saved to the stick:"))
+        self.assertEqual(len(self.names(os.path.join(self.state, "reports"))), 2)
+
+    def test_rewrite_replaces(self):
+        s = self.run_one(self.visible)
+        s.drive_finished(job(), result(False, "second try failed"))
+        self.assertEqual(len(self.names(self.visible)), 2)
+        with open(os.path.join(self.visible, self.names(self.visible)[1]), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["drives"][0]["reason"], "second try failed")
+
+    def test_unsafe_serial_in_name(self):
+        s = R.Session(self.state, scan=lambda: scan(serial="AB/12 ..\\x"), lab=True, image_release="x",
+                      visible_dir=self.visible, now=lambda: 1797600000.0)
+        s.drive_started(job())
+        self.assertEqual(self.names(self.visible)[0], "20261218_132000_AB_12_.._x_report.html")
+        s2 = R.Session(os.path.join(self.tmp.name, "s2"), scan=lambda: scan(serial=None), lab=True, image_release="x",
+                       visible_dir=os.path.join(self.tmp.name, "v2"), now=lambda: 1797600000.0)
+        os.makedirs(os.path.join(self.tmp.name, "v2"))
+        s2.drive_started(job())
+        self.assertIn("unknown-serial", os.listdir(os.path.join(self.tmp.name, "v2"))[0])
+
+
 if __name__ == "__main__":
     unittest.main()
