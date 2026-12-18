@@ -23,6 +23,14 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   Erase/Sanitize, NVMe Sanitize, self-encrypting drives, power-cut recovery, eMMC) wait for the owner's team to find
   the hardware. Part 5 and milestone 1 go on without them; they are tested when the hardware arrives.
 - The "drive that cannot be erased" flow (company's answer) belongs to **milestone 2 only**; not tracked in part 5.
+- **5.3–5.5 done (2026-12-18):** plan [`2026-12-16-eraser-m1-part5.md`](../../../superpowers/plans/2026-12-16-eraser-m1-part5.md);
+  report on the stick + Report button (5.4), marker test tool + CI proof fill→FAIL / zero→PASS (5.5); final review
+  fixes committed; CI green (50239888770). **Next: 5.6 Dell session** (needs part 5 on `main` first — the marker
+  README downloads the script from `main`).
+  Deferred minors (from the review, not blocking): "What was erased" heading also on not-erased drives; marker
+  check stops with a traceback on a bad sector instead of "incomplete"; fill does not save a markers-<run>.txt
+  file (summary is on screen); after a hard power-off Windows/macOS may offer to "scan and fix" the stick (visible
+  section is now written by the lab stick) — mention in the 5.6 checklist.
 - **5.2 done (2026-12-16):** design approved — [`2026-12-16-eraser-m1-part5-report-and-marker-test-design.md`](../../../superpowers/specs/2026-12-16-eraser-m1-part5-report-and-marker-test-design.md).
   Owner: milestone 1 closes with "Purge (vendor-dependent)" + marker test PASS on the Dell. Added to **milestone 2**:
   upload report to the NexWipe cloud, **"Fetch Certificate"** button + certificate layout (company sample if it
