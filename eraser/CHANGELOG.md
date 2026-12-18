@@ -8,6 +8,11 @@ erase. A separate **lab stick** erases from the laptop screen, but only test dri
 wiped a real laptop SSD three times (Erased each time). The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
+## 2026-12-18
+- New erasure report (not on the stick yet): one report per laptop with every drive, its method, result, level
+  reached and steps; a drive cut off by a restart or power cut shows "Interrupted — not erased"; lab reports are
+  stamped "TEST REPORT — lab stick, not for customers".
+
 ## 2026-12-16
 - Each erase result now records the clock time it started and finished, and when every step ended (for the
   report coming in part 5).
