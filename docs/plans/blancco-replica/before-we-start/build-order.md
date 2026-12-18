@@ -50,8 +50,9 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   a failure is a bug to fix before part 5 goes on):
   - [x] Functional: battery refusal (charger out → ERASE with a firmware method refused). **PASS 2026-12-18** (lab
         build 964af44): "Plug the laptop into mains power before a drive erases itself." (photos IMG_3760/3762).
-  - [ ] Functional: result saved to the stick (diagnostic-log entry lists saved results). Owner 2026-12-16: no Mac
-        tools; checked on the Dell (Esc menu) before the next flash if convenient, otherwise proven by the part 5 wipe.
+  - [x] Functional: result saved to the stick. **PASS 2026-12-18** (part 5 wipe, NIST 800-88 Purge on the Dell NVMe):
+        Erased, "Purge (vendor-dependent)"; the report (HTML + JSON) was on the stick's NEXWIPE section afterwards and
+        copied off byte-identical on the Mac (kept privately, never in git — it holds serials).
   - [x] Functional: "Show what would happen" shows steps + command on the Dell. **PASS 2026-12-18**: "Would run on
         /dev/nvme0n1: drive's own erase (NVMe Format (user data)) → verification · check 10% … Nothing was erased."
   - [ ] NexWipe SSD method result photo (level shown) — owner may already have it.
