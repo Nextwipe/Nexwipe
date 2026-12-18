@@ -48,13 +48,16 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
   wipe on 2026-12-11: **Erased**, result saved, heat pause 1 min (was 15–19). **Part 3 closed.** Branch `eraser-m1-boot-detect`, not on `main` yet.
 - **Part 4 CLOSED 2026-12-16 by the owner**, with these carried into the FIRST part 5 Dell session (do them first;
   a failure is a bug to fix before part 5 goes on):
-  - [ ] Functional: battery refusal (charger out → ERASE with a firmware method refused).
+  - [x] Functional: battery refusal (charger out → ERASE with a firmware method refused). **PASS 2026-12-18** (lab
+        build 964af44): "Plug the laptop into mains power before a drive erases itself." (photos IMG_3760/3762).
   - [ ] Functional: result saved to the stick (diagnostic-log entry lists saved results). Owner 2026-12-16: no Mac
         tools; checked on the Dell (Esc menu) before the next flash if convenient, otherwise proven by the part 5 wipe.
-  - [ ] Functional: "Show what would happen" shows steps + command on the Dell.
+  - [x] Functional: "Show what would happen" shows steps + command on the Dell. **PASS 2026-12-18**: "Would run on
+        /dev/nvme0n1: drive's own erase (NVMe Format (user data)) → verification · check 10% … Nothing was erased."
   - [ ] NexWipe SSD method result photo (level shown) — owner may already have it.
-  - [ ] Cosmetic (fixed in 568aa13, rides with the first part 5 build): logo start-up screen, erase window width,
-        drive card notes plain.
+  - [x] Cosmetic (fixed in 568aa13, rides with the first part 5 build): logo start-up screen, erase window width,
+        drive card notes plain. **PASS 2026-12-18**: logo + "Starting up, this takes 1–3 minutes" with spinner; erase
+        window fits (long method name is cut inside its drop-down only); drive card shows no "exit 136"/"blocked" notes.
   **Backlog (before milestone 2, not blocking):** faster random overwrite (generate while writing; the Dell wrote
   random data at ~15 MB/s vs ~100 MB/s for zeros), "time left" on screen.
   **Build loop speed (do with part 5):** one Dell session per part, not per fix; lab-only CI build on request;
