@@ -71,7 +71,7 @@ class VerifyImageTest(unittest.TestCase):
         self.assertIn("ReadWritePaths=-/var/lib/nweraser", b)    # engine still starts if the stick section is late
         self.assertIn("ProtectKernelTunables=no", b)              # rtcwake + size rescan write to /sys (lab only)
         self.assertIn("What=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1", b)  # this stick only
-        self.assertIn("Options=ro,", b)                           # the stick's NEXWIPE section is never written
+        self.assertIn("Options=rw,", b)    # lab only: the report goes to NEXWIPE/reports (part 5)
         self.assertIn('"$ROOT/etc/systemd/system/run-nwstick.mount"', b.split('if [[ "$VARIANT" == "lab" ]]')[0])
         self.assertEqual([l for l in read("lab-serials.txt").splitlines() if l.strip() and not l.startswith("#")], [])
 
@@ -139,6 +139,28 @@ class RecipeTest(unittest.TestCase):
         self.assertIn("plymouth quit --retain-splash", u)   # no black gap before the drive screen
         self.assertIn("Conflicts=plymouth-quit.service", u)
         self.assertIn("plymouth quit", read("rootfs/etc/systemd/system/nw-text.service"))
+
+    def test_lab_mount_rw_flush(self):
+        lab = read("build.sh").split('if [[ "$VARIANT" == "lab" ]]; then')[1].split("\nfi\n")[0]
+        mount = next(l for l in lab.splitlines() if "Where=/run/nwstick" in l and "Options=" in l)
+        self.assertIn("Options=rw,nosuid,nodev,noexec,noatime,nofail,flush,umask=0022,", mount)
+
+    def test_lab_reports_writable_path(self):
+        b = read("build.sh")
+        self.assertIn("ReadWritePaths=-/var/lib/nweraser -/run/nwstick/reports", b)
+        self.assertIn('"$STAGE/reports/README.txt"', b)
+        self.assertIn("Copy them off before writing a new image onto the stick", b)
+
+    def test_normal_image_mount_untouched(self):
+        b = read("build.sh")
+        before_lab = b.split('if [[ "$VARIANT" == "lab" ]]; then')[0]
+        self.assertNotIn("Options=rw", before_lab)                       # only the lab branch makes anything writable
+        self.assertEqual(b.count("> \"$ROOT/etc/systemd/system/run-nwstick.mount\""), 1)
+        self.assertNotIn("run-nwstick", read("rootfs/etc/systemd/system/nw-engine.service"))
+
+    def test_nw_diag_lists_reports(self):
+        d = read("rootfs/usr/local/sbin/nw-diag")
+        self.assertIn("ls -la /var/lib/nweraser/reports $M/reports", d)  # its own mount of the stick
 
     def test_stick_section_mounted_read_only(self):
         u = read("rootfs/etc/systemd/system/var-lib-nweraser.mount")

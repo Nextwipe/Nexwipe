@@ -86,10 +86,12 @@ if [[ "$VARIANT" == "lab" ]]; then
   # Progress files (resume) and results are kept on the stick's own NW-ERASER section, so it is mounted writable.
   sed -i 's/^Options=ro,noload,/Options=rw,/' "$ROOT/etc/systemd/system/var-lib-nweraser.mount"
   mkdir -p "$ROOT/etc/systemd/system/nw-engine.service.d"
-  # The stick's visible NEXWIPE section, read-only, for nexwipe-lab-serials.txt (the owner adds test serials there).
-  printf '[Unit]\nDescription=NexWipe LAB stick NEXWIPE section, read-only (test-drive list)\nDefaultDependencies=no\n[Mount]\nWhat=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1\nWhere=/run/nwstick\nType=vfat\nOptions=ro,nosuid,nodev,noexec,noatime,nofail,umask=0222,x-systemd.device-timeout=30s\n' \
+  # The stick's visible NEXWIPE section: nexwipe-lab-serials.txt (the owner adds test serials there) and, since part 5,
+  # the erasure reports. Writable, but the engine's sandbox may write only to reports/ (lab.conf); "flush" sends each
+  # report to the stick at once. Boot files are never opened for writing; the system runs from memory (toram).
+  printf '[Unit]\nDescription=NexWipe LAB stick NEXWIPE section (test-drive list; erasure reports)\nDefaultDependencies=no\n[Mount]\nWhat=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1\nWhere=/run/nwstick\nType=vfat\nOptions=rw,nosuid,nodev,noexec,noatime,nofail,flush,umask=0022,x-systemd.device-timeout=30s\n' \
     > "$ROOT/etc/systemd/system/run-nwstick.mount"
-  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\nAfter=run-nwstick.mount\nWants=run-nwstick.mount\n[Service]\nReadWritePaths=-/var/lib/nweraser\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
+  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\nAfter=run-nwstick.mount\nWants=run-nwstick.mount\n[Service]\nReadWritePaths=-/var/lib/nweraser -/run/nwstick/reports\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
     > "$ROOT/etc/systemd/system/nw-engine.service.d/lab.conf"
 fi
 log "Start-up screen: NexWipe logo and spinner (Plymouth), rebuilt into the initrd"
@@ -145,6 +147,9 @@ echo "NexWipe Eraser preview ${VERSION}-${VARIANT} (${INFO})" > "$STAGE/.disk/in
 if [[ "$VARIANT" == "lab" ]]; then
   printf '%s\r\n' "# NexWipe LAB stick: serial numbers of DISPOSABLE test drives it may erase, one per line." \
     "# Lines starting with # are ignored. Empty list = this stick erases nothing." > "$STAGE/nexwipe-lab-serials.txt"
+  mkdir -p "$STAGE/reports"
+  printf '%s\r\n' "Erasure reports from this NexWipe lab stick (one .html to read and one .json data file per laptop)." \
+    "Copy them off before writing a new image onto the stick - that erases them." > "$STAGE/reports/README.txt"
 fi
 ( cd "$STAGE" && find . -type f ! -name SHA256SUMS ! -name nexwipe-lab-serials.txt -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS )
 
