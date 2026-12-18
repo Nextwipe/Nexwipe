@@ -38,6 +38,18 @@ def _lab_jobs():
                      sleepwake=sleep_wake)
 
 
+def _session(srv):
+    """The erasure report for this laptop (part 5): uses the screen's latest scan, never starts a new one."""
+    from .erasure_report import Session
+    try:
+        with open("/etc/nw-eraser/image-release") as f:
+            image = f.read().strip()
+    except OSError:
+        image = "unknown"
+    return Session(os.environ.get("NW_STATE", "/var/lib/nweraser"), scan=lambda: srv.scan.state.get("report") or {},
+                   lab=True, image_release=image, visible_dir=os.environ.get("NW_REPORTS", "/run/nwstick/reports"))
+
+
 def main(argv: list) -> int:
     root = os.environ.get("NW_ROOT", "/")
     detect = lambda: report.detect_all(root)  # noqa: E731
@@ -51,7 +63,11 @@ def main(argv: list) -> int:
     if cmd == "serve":
         from .server import make_server
         screen = os.environ.get("NW_SCREEN", os.path.join(os.path.dirname(__file__), "..", "..", "screen"))
-        make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088")), jobs=_lab_jobs()).serve_forever()
+        jobs = _lab_jobs()
+        srv = make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088")), jobs=jobs)
+        if jobs:
+            jobs.reporter = srv.reporter = _session(srv)
+        srv.serve_forever()
         return 0
     if cmd == "text":
         from .text_view import loop

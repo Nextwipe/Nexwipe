@@ -111,6 +111,8 @@ class Session:
         """Called at drive start: the scan decides whether this is still the same laptop."""
         laptop, warnings, drives = self._laptop()
         serial = laptop["serial"]["value"]
+        if self.s is not None and not laptop["model"]["value"] and not serial:
+            return  # no laptop data right now (a rescan is running): keep this session and what it knows
         if self.s is None or self.s.get("laptop_serial") != serial:
             t = self.now()
             self.s = {"report_id": self.new_id(), "created_at": _iso(t), "laptop_serial": serial, "entries": []}

@@ -124,6 +124,31 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/erase", {"drive": "d1", "confirm": "ERASE"}),
                          (403, {"error": "This stick cannot erase."}))
 
+    def test_get_report_html(self):
+        self.start(lambda: REPORT)
+
+        class Rep:
+            def data(self):
+                return {"report_id": "abc"}
+
+            def html(self):
+                return "<h1>Erasure report</h1>"
+
+            def status(self):
+                return {"saved_to": "reports/x_report.html", "error": None}
+
+        self.srv.reporter = Rep()
+        code, body, headers = self.get("/report")
+        self.assertEqual((code, body), (200, "<h1>Erasure report</h1>"))
+        self.assertTrue(headers["Content-Type"].startswith("text/html"))
+        self.assertEqual(json.loads(self.get("/api/report")[1]),
+                         {"exists": True, "saved_to": "reports/x_report.html", "error": None})
+
+    def test_get_report_404_without_session(self):
+        self.start(lambda: REPORT)
+        self.assertEqual(self.get("/report")[0], 404)  # production stick: no reporter
+        self.assertEqual(json.loads(self.get("/api/report")[1]), {"exists": False, "saved_to": None, "error": None})
+
     def test_foreign_host_refused(self):
         # a web page elsewhere cannot reach this server through a look-alike name (DNS rebinding)
         self.start(lambda: REPORT)

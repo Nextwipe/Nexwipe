@@ -112,7 +112,7 @@ class Jobs:
     def __init__(self, state_dir: str, lab_serials: set, by_id_dir: str = "/dev/disk/by-id", dev_dir: str = "/dev",
                  temperature=None, runner=wipe.run, allow_block_device: bool = True, sys_block: str = "/sys/block",
                  unlocker=None, heat_limit=None, fw_for=real_fw, recover=real_recover, root: str = "/",
-                 sleepwake=None, method_runner=methods.run_method):
+                 sleepwake=None, method_runner=methods.run_method, reporter=None):
         # lab_serials: a set, or a function returning one (the stick re-reads its list, so a late stick is picked up)
         self.state_dir, self._lab, self.heat_limit = state_dir, lab_serials, heat_limit
         self.by_id_dir, self.dev_dir, self.sys_block, self.unlocker = by_id_dir, dev_dir, sys_block, unlocker
@@ -120,6 +120,17 @@ class Jobs:
         self.lock, self.jobs, self.controls = threading.Lock(), {}, {}
         self.fw_for, self.recover, self.root, self.sleepwake = fw_for, recover, root, sleepwake
         self.method_runner = method_runner
+        self.reporter = reporter  # the erasure report (part 5): told when each drive starts and finishes
+
+    def _report(self, what: str, *args):
+        """Never lets the report stop an erase: a failure becomes a note on the drive's result."""
+        if not self.reporter:
+            return None
+        try:
+            getattr(self.reporter, what)(*args)
+        except Exception as e:  # noqa: BLE001
+            return f"Report could not be written: {e}"[:300]
+        return None
 
     @property
     def lab(self) -> set:
@@ -242,6 +253,9 @@ class Jobs:
             job.update(step=i, done_bytes=done, total_bytes=total or job["total_bytes"])
 
         unlock_notes, unlock_log = [], wipe.StepLog()
+        note = self._report("drive_started", dict(job))
+        if note:
+            unlock_notes.append(note)
         try:
             os.makedirs(os.path.join(self.state_dir, "resume"), exist_ok=True)
         except OSError as e:  # wipe.run also notes that resume is off
@@ -352,6 +366,9 @@ class Jobs:
         except OSError as e:
             result.setdefault("notes", []).append(
                 f"Result could not be saved to the stick ({e.strerror}): {writable(self.state_dir)}"[:600])
+        note = self._report("drive_finished", dict(job), result)
+        if note:
+            result.setdefault("notes", []).append(note)
         with self.lock:
             job.update(state="done", result={k: result.get(k) for k in ("result", "reason", "notes", "steps", "level", "level_note", "next_steps")})
 

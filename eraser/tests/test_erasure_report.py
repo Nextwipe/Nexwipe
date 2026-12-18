@@ -92,6 +92,15 @@ class Report(unittest.TestCase):
         other = [e for e in s.data()["drives"] if e["serial"] == "TESTSN00003"]
         self.assertEqual([e["result"] for e in other], ["Not erased in this session"])
 
+    def test_scan_not_ready_keeps_session(self):
+        s = self.session()
+        s.drive_started(job())
+        first = s.data()["report_id"]
+        self.scan = {}  # a rescan is running: no laptop data right now
+        s.drive_started(job("TESTSN00003", "Spare HDD", "sda"))
+        self.assertEqual(s.data()["report_id"], first)
+        self.assertEqual(s.data()["laptop"]["serial"]["value"], "TESTSN00001")
+
     def test_lab_stamp(self):
         s = self.session(lab=True)
         s.drive_started(job())

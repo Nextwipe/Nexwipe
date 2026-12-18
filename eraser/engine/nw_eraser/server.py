@@ -100,6 +100,14 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, job
                 with scan.lock:
                     body = json.dumps(scan.state).encode()
                 return self._send(200, body, "application/json", {"Cache-Control": "no-store"})
+            if url.path in ("/report", "/api/report"):  # the erasure report (lab stick; set by __main__)
+                rep = getattr(self.server, "reporter", None)
+                exists = bool(rep and rep.data().get("report_id"))
+                if url.path == "/report":
+                    if not exists:
+                        return self._refuse(404)
+                    return self._send(200, rep.html().encode(), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
+                return self._json(200, {"exists": exists, **(rep.status() if exists else {"saved_to": None, "error": None})})
             rel = unquote(url.path).lstrip("/") or "index.html"
             full = os.path.realpath(os.path.join(screen_dir, rel))
             if not full.startswith(screen_dir + os.sep) or not os.path.isfile(full):

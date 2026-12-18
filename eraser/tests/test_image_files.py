@@ -54,6 +54,14 @@ class VerifyImageTest(unittest.TestCase):
             f.write("flags = os.O_RDWR\n")
         self.assertNotEqual(verify(self.root, "lab").returncode, 0)
 
+    def test_screen_has_report_button(self):
+        page = open(os.path.join(IMAGE, "..", "screen", "index.html")).read()
+        js = open(os.path.join(IMAGE, "..", "screen", "app.js")).read()
+        self.assertIn('id="report-btn"', page)
+        self.assertIn('id="report-back"', page)
+        self.assertIn('"/report"', js)
+        self.assertIn('"/api/report"', js)
+
     def test_lab_build_bits(self):
         b = read("build.sh")
         self.assertIn('if [[ "$VARIANT" == "lab" ]]; then', b)

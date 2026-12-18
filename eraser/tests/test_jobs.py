@@ -125,6 +125,33 @@ class Runs(Lab):
         for step in saved["steps"]:
             self.assertRegex(step["ended_at"], iso)
 
+    def test_reporter_called_start_and_finish(self):
+        calls = []
+
+        class Rep:
+            def drive_started(self, job):
+                calls.append(("started", job["serial"]))
+
+            def drive_finished(self, job, result):
+                calls.append(("finished", job["serial"], result["result"], bool(result.get("finished_at"))))
+
+        jobs = self.jobs(reporter=Rep())
+        self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 100, "ERASE", serial_seen="LAB123")["id"])
+        self.assertEqual(calls, [("started", "LAB123"), ("finished", "LAB123", "Erased", True)])
+
+    def test_reporter_error_does_not_break_erase(self):
+        class Rep:
+            def drive_started(self, job):
+                raise OSError("stick full")
+
+            def drive_finished(self, job, result):
+                raise OSError("stick full")
+
+        jobs = self.jobs(reporter=Rep())
+        done = self.wait_done(jobs, jobs.start(DRIVE, "hmg_is5_lower", 100, "ERASE", serial_seen="LAB123")["id"])
+        self.assertEqual(done["result"]["result"], "Erased")
+        self.assertEqual(sum("Report could not be written" in n for n in done["result"]["notes"]), 2)
+
     def test_unsaveable_stick_still_erases_and_says_why(self):
         os.rmdir(self.state)
         open(self.state, "w").close()  # results folder cannot be made

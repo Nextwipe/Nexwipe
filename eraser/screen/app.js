@@ -172,6 +172,7 @@ function alertLine(driveId, text) {
 
 function renderErase() {
   document.body.classList.toggle("lab", !!erase.lab_image);
+  $("report-btn").hidden = !(erase.jobs || []).length;
   if (erase.enabled) {
     $("badge").textContent = "LAB BUILD · erases only listed test drives";
     $("banner").textContent = "Lab stick: it can erase only the test drives on its list. Never use it on a customer's laptop.";
@@ -270,5 +271,15 @@ async function loadErase() {
 }
 
 $("rescan").addEventListener("click", () => poll(true));
+$("report-btn").addEventListener("click", async () => {
+  let st = { exists: false };
+  try { st = await (await fetch("/api/report", { cache: "no-store" })).json(); } catch (e) { /* shown below */ }
+  $("report-saved").className = st.error ? "bad" : "";
+  $("report-saved").textContent = !st.exists ? "No report yet: it is written when a drive starts erasing."
+    : st.error ? st.error : `Saved to the stick: ${st.saved_to}`;
+  $("report-frame").src = st.exists ? "/report" : "about:blank";
+  $("report").showModal();
+});
+$("report-back").addEventListener("click", () => $("report").close());
 poll(false);
 loadErase().then(() => { if (erase.lab_image) setInterval(loadErase, 1500); });

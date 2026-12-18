@@ -9,6 +9,9 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-18
+- The lab stick now writes the report automatically when each drive starts and finishes, and the laptop screen
+  has a Report button showing it, with where it was saved (or why it could not be). A report problem never stops
+  an erase; it is noted on the drive's result.
 - The report is saved twice: first to the stick's hidden part (safe if the power is cut), then to a "reports"
   folder you can open on any computer. If the visible copy cannot be saved, the reason is shown instead.
 - New erasure report (not on the stick yet): one report per laptop with every drive, its method, result, level

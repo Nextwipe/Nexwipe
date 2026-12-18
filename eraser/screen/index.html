@@ -9,6 +9,7 @@
 <body>
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true">N</span> NexWipe Eraser <span class="badge" id="badge">preview · no erasing</span></div>
+  <button id="report-btn" type="button" hidden>Report</button>
   <div class="ver" id="version"></div>
 </header>
 <p class="banner" id="banner" role="note">This stick cannot erase. It only shows what it finds.</p>
@@ -34,6 +35,11 @@
   <label><span>Type <b>ERASE</b> to confirm</span> <input id="typed" autocomplete="off" spellcheck="false"></label>
   <p id="confirm-error" class="bad" role="alert"></p>
   <div class="actions"><button id="no" type="button">No, go back</button><button id="yes" type="button" class="danger-btn" disabled>Yes, erase</button></div>
+</dialog>
+<dialog id="report" class="report" aria-labelledby="report-title">
+  <div class="actions"><h2 id="report-title">Erasure report</h2><button id="report-back" type="button">Back</button></div>
+  <p id="report-saved" role="status"></p>
+  <iframe id="report-frame" title="Erasure report"></iframe>
 </dialog>
 <script src="app.js"></script>
 </body>
