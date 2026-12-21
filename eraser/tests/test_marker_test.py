@@ -37,6 +37,20 @@ class Search(unittest.TestCase):
         self.assertEqual(M.search(self.disk(bytes(rnd)), chunk=CHUNK), (0, []))
         self.assertEqual(M.search(self.disk(bytes(CHUNK * 2)), chunk=CHUNK), (0, []))
 
+    def test_search_drops_read_data_from_memory_cache(self):
+        # Dell 2026-12-21: reading 128 GB through the page cache froze live Ubuntu (7 GB RAM) during the check.
+        calls = []
+        from unittest import mock
+        with mock.patch.object(M.os, "posix_fadvise", lambda fd, off, n, adv: calls.append((off, n)), create=True), \
+             mock.patch.object(M.os, "POSIX_FADV_DONTNEED", 4, create=True):
+            M.search(self.disk(bytes(CHUNK * 3)), chunk=CHUNK)
+        self.assertEqual(calls, [(0, CHUNK), (CHUNK, CHUNK), (2 * CHUNK, CHUNK)])
+
+    def test_search_reports_progress(self):
+        seen = []
+        M.search(self.disk(bytes(CHUNK * 3)), chunk=CHUNK, progress=seen.append)
+        self.assertEqual(seen[-1], CHUNK * 3)
+
     def test_search_counts_all_keeps_first_20(self):
         data = (b"NWMARK-x" + bytes(4088)) * 50
         count, first = M.search(self.disk(data), chunk=CHUNK)

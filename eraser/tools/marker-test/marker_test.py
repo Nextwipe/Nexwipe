@@ -77,8 +77,10 @@ def pick(drives: list, typed: str):
     return next((d for d in drives if typed and d["serial"] == typed), None)
 
 
-def search(path: str, chunk: int = 4 << 20) -> tuple:
-    """Reads the whole device or file; returns (number of markers found, offsets of the first 20)."""
+def search(path: str, chunk: int = 4 << 20, progress=None) -> tuple:
+    """Reads the whole device or file; returns (number of markers found, offsets of the first 20).
+    Each piece read is dropped from Linux's memory cache at once: reading a whole drive through the cache froze
+    live Ubuntu (7 GB RAM) on the Dell, 2026-12-21. progress(bytes_read) is called after every piece."""
     count, first, offset, tail = 0, [], 0, b""
     with open(path, "rb", buffering=0) as f:
         while True:
@@ -94,7 +96,11 @@ def search(path: str, chunk: int = 4 << 20) -> tuple:
                     first.append(start + i)
                 i = buf.find(MARK, i + 1)
             tail = buf[-(len(MARK) - 1):]  # a marker cut by the read boundary is found in the next round
+            if hasattr(os, "posix_fadvise"):
+                os.posix_fadvise(f.fileno(), offset, len(data), os.POSIX_FADV_DONTNEED)
             offset += len(data)
+            if progress:
+                progress(offset)
     return count, first
 
 
@@ -203,7 +209,14 @@ def check() -> int:
     d = _choose("CHECK (read only)")
     t = time.time()
     print(f"\nReading every byte of {d['dev']} ({d['size'] / 1e9:.0f} GB)… this takes a while.", flush=True)
-    count, first = search(d["dev"])
+    step = [0]
+
+    def shown(done):
+        if done - step[0] >= 5e9:
+            step[0] = done
+            print(f"  {done / 1e9:.0f} of {d['size'] / 1e9:.0f} GB read ({time.time() - t:.0f} s)", flush=True)
+
+    count, first = search(d["dev"], progress=shown)
     print(f"  markers found: {count}  ({time.time() - t:.0f} s)")
     recovered = None
     if os.environ.get("NWMARK_NO_PHOTOREC") == "1" and ALLOW_LOOP:

@@ -8,6 +8,10 @@ erase. A separate **lab stick** erases from the laptop screen, but only test dri
 wiped a real laptop SSD three times (Erased each time). The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
+## 2026-12-21
+- Marker test: the check now frees memory as it reads the drive and shows "X of Y GB read" every 5 GB; reading
+  the whole drive had frozen Ubuntu on the Dell with no sign of progress.
+
 ## 2026-12-18
 - Marker test: the check no longer runs the recovery tool when markers are already found (the result is FAIL
   anyway); on the Dell it had filled the memory with ~1,500 recovered files and frozen Ubuntu.
