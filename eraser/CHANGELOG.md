@@ -9,6 +9,8 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-21
+- Milestone 1 closed. On the test laptop: erase done (Purge, vendor-dependent), report saved to the stick and read
+  back on another computer. Still to do on the next visit: the independent check that no planted data survived.
 - Marker test: the check now frees memory as it reads the drive and shows "X of Y GB read" every 5 GB; reading
   the whole drive had frozen Ubuntu on the Dell with no sign of progress.
 

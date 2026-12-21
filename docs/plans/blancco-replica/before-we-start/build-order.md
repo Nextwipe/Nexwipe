@@ -10,7 +10,16 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 - Test lab collected and labelled ([test-lab.md](test-lab.md)).
 - Safety rules agreed and the AGENTS.md change approved ([safety-rules.md](safety-rules.md), plan step 18).
 
-## Where we are (2026-12-16) — START HERE in a new session
+## Where we are (2026-12-21) — START HERE in a new session
+- **Milestone 1 closed (owner, 2026-12-21).** Part 5 proven on the Dell 2026-12-18
+  ([lab record](../../../../eraser/tests/lab/2026-12-18-dell-inspiron-3585-part5.md)): NIST 800-88 Purge → Erased,
+  "Purge (vendor-dependent)"; report saved to the stick and read back on the Mac; marker check found the planted
+  data before erasing. **Pending, next Dell session:** independent marker check PASS after erasing (two live-Ubuntu
+  freezes, both fixed and CI-proven). Next: **milestone 2**.
+- **Owner rule (2026-12-21):** Dell test rounds were costing 5–10 h of owner time. At most one Dell session per
+  milestone (≈1 h of owner time), every tool proven on CI first, prefer driving the laptop remotely.
+
+## Where we were (2026-12-16)
 - **Parts 1–4 of milestone 1 are closed; everything is on `main` (`6e33fc5`).** Next: **part 5** (report saved to the
   stick + independent marker test), the last part of milestone 1.
 - **First thing in the first part 5 Dell session:** the checks carried over from part 4 (list below: battery refusal,
@@ -128,7 +137,7 @@ Chromebooks, servers/RAID, PXE, reimaging · **V2** = certification.
 | 2 | Unlocking: freeze-lock sleep/wake, HPA/DCO removal — **built 2026-12-01, needs a SATA laptop to test** | Yes (freeze lock only happens on real laptops) |
 | 3 | Overwrite engine + NIST Clear + verification + result rules, on virtual disks first — **closed 2026-12-11** (3 real wipes on the Dell) | Virtual first, then a DISPOSABLE drive |
 | 4 | Firmware commands (ATA Secure Erase/Sanitize, NVMe Format/Sanitize) + NIST Purge + NexWipe SSD method — **closed 2026-12-16** (NVMe proven on the Dell; SATA/Sanitize/SED need hardware) | Yes, DISPOSABLE drives |
-| 5 | Report saved to the stick + independent marker test — **next** | Yes |
+| 5 | Report saved to the stick + independent marker test — **closed 2026-12-21** (marker PASS after erasing pending, next Dell session) | Yes |
 
 ## Milestone 1 — First real wipe of a Windows laptop (≈ months 1–3)
 Build the V1 rows of:
