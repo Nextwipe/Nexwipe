@@ -74,3 +74,8 @@ Blancco shows a Common Criteria EAL2 certificate and others (plan step 17).
 - **E** Autopilot check: Later, shown as "Planned".
 - **F** Crypto erase only on Opal drives in V1; Opalite/Pyrite/Ruby after lab proof.
 - **G** Verification default 1% (same as Blancco) + one-click "Strict" preset with 100%.
+
+### Owner's answers for milestone 2 (2026-12-23)
+- Seven parts approved, incl. moving rarely used screen settings to milestone 3 (`build-order.md`).
+- **A drive that can't be erased goes to scrap.** Details (who marks it, what happens to the laptop) in the part 3 design.
+- **Code-signing certificate:** the owner will buy one for the Stick Creator (needed for part 6).

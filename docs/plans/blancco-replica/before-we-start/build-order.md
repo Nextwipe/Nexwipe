@@ -161,8 +161,23 @@ V1 rows of:
 **Done when:** a company prepares sticks in the new section, technicians wipe Windows laptops without help, signed
 reports appear in the app, and `docs/STATUS.md` is updated.
 
+### Milestone 2 broken into parts (owner approved 2026-12-23)
+| Part | What | Database change |
+|---|---|---|
+| 1 | Company stick: "NexWipe Eraser" section, basic Prepare stick page, networking on the stick, registration, owner/admin approval (two-step sign-in) before it may erase | Yes |
+| 2 | Reports in the app: signing, upload with retry (kept on the stick when offline), report library, "Check a report" page, Fetch Certificate, company/customer/technician | Yes |
+| 3 | Drive can't be erased: the drive goes to scrap (owner's answer, 2026-12-23) | Yes |
+| 4 | Stick settings: manual/semi-automatic/automatic, allowed standards, locked settings, custom fields, save to another stick, restart/shutdown | Probably not |
+| 5 | The 9 missing standards, erasure options (step 08), all "data may remain" warnings in the report (step 16) | No |
+| 6 | NexWipe Stick Creator (Windows, several sticks at once; signed, the owner buys the code-signing certificate). Until then sticks are written with Etcher | Probably not |
+| 7 | Ready for technicians: BIOS and boot-key help, screen polish, the one Dell session (incl. milestone 1's pending marker check PASS), STATUS.md | No |
+
+- **Moved to milestone 3 (owner approved):** rarely used step 04 screen settings, e.g. 802.1X, VLAN, network share,
+  proxy, screensaver. They stay in the plan.
+- **SATA drives: overwrite only** on company sticks until a SATA laptop has been tested.
+
 ## Milestone 3 — Full Blancco parity for Windows devices (≈ months 6–10)
-Remaining V1 rows: 06 workflows and remote control, 12 hardware tests (all 21), 15 special hardware for Windows devices
+Rarely used step 04 settings moved from milestone 2 (802.1X, VLAN, network share, proxy, screensaver). Remaining V1 rows: 06 workflows and remote control, 12 hardware tests (all 21), 15 special hardware for Windows devices
 (eMMC, hybrid, Surface specifics…), self-encrypting drives/PSID/Block SID/TPM in 07.
 
 ## Milestone 4 — Later and V2
