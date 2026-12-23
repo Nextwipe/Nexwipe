@@ -1,0 +1,40 @@
+[Unit]
+Description=NexWipe Eraser network service (registers the stick, stores its permit; no access to drives, no erase code)
+After=NetworkManager.service var-lib-nweraser.mount run-nwstick.mount
+Wants=NetworkManager.service var-lib-nweraser.mount run-nwstick.mount
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/opt/nw-eraser
+Environment=PYTHONDONTWRITEBYTECODE=1
+# "+": outside the sandbox below, so the two folders this service may write to exist before it starts.
+ExecStartPre=+/usr/bin/mkdir -p -m 700 /var/lib/nweraser/link /run/NetworkManager/system-connections
+ExecStart=/usr/bin/python3 -m nw_link
+Restart=always
+RestartSec=2
+RuntimeDirectory=nw-link
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=restart
+UMask=0077
+# No drives: only the basic /dev files exist for this service. It may write its own folder on the stick and the Wi-Fi
+# folder in memory, nothing else.
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/nweraser/link -/run/NetworkManager/system-connections
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

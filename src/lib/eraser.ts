@@ -24,7 +24,7 @@ export function buildSetupFile(f: { key: string; orgName: string; wifi?: Wifi })
   return (
     JSON.stringify(
       {
-        format: "nexwipe-eraser-setup/1",
+        type: "nexwipe-eraser-setup/1",
         company: orgName,
         stick_key: key,
         ...(wifi?.ssid ? { wifi: { ssid: wifi.ssid, password: wifi.password } } : {}),

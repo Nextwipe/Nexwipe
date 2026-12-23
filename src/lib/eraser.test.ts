@@ -8,7 +8,7 @@ describe("setup file", () => {
   it("holds the key and company, and no server address", () => {
     const f = JSON.parse(buildSetupFile({ key: KEY, orgName: "Müller & Söhne" }));
     expect(f).toEqual({
-      format: "nexwipe-eraser-setup/1",
+      type: "nexwipe-eraser-setup/1",
       company: "Müller & Söhne",
       stick_key: KEY,
     });

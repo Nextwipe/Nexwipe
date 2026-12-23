@@ -34,6 +34,12 @@ class VerifyImageTest(unittest.TestCase):
         p = verify(self.root)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
+    def test_verify_passes_network_service(self):
+        shutil.copytree(os.path.join(ERASER, "engine", "nw_link"), os.path.join(self.root, "opt/nw-eraser/nw_link"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        p = verify(self.root)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
     def add_erase_engine(self):
         shutil.copytree(os.path.join(ERASER, "engine", "nw_erase"), os.path.join(self.root, "opt/nw-eraser/nw_erase"),
                         ignore=shutil.ignore_patterns("__pycache__"))
