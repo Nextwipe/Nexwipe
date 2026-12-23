@@ -8,6 +8,9 @@ erase. A separate **lab stick** erases from the laptop screen, but only test dri
 wiped a real laptop SSD three times (Erased each time). The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
+## 2026-12-23
+- **Company sticks, database part (milestone 2, step 1.3):** the database can now keep a company's eraser sticks: registering, approving, blocking, the 30-day permit and the per-company switch (off for everyone). Tested on a local throwaway database only; not yet applied to the live one, and nothing uses it yet.
+
 ## 2026-12-21
 - Milestone 1 closed. On the test laptop: erase done (Purge, vendor-dependent), report saved to the stick and read
   back on another computer. Still to do on the next visit: the independent check that no planted data survived.
