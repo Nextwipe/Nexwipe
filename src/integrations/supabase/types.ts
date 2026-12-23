@@ -1116,6 +1116,160 @@ export type Database = {
           },
         ]
       }
+      eraser_org_access: {
+        Row: {
+          changed_at: string
+          enabled: boolean
+          org_id: string
+        }
+        Insert: {
+          changed_at?: string
+          enabled?: boolean
+          org_id: string
+        }
+        Update: {
+          changed_at?: string
+          enabled?: boolean
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eraser_org_access_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eraser_stations: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          blocked_at: string | null
+          blocked_by: string | null
+          erase_ended_at: string | null
+          erasing_laptop: Json | null
+          erasing_since: string | null
+          id: string
+          last_seen_at: string
+          org_id: string
+          permit_expires_at: string | null
+          permit_id: string | null
+          permit_issued_at: string | null
+          registered_at: string
+          status: string
+          stick_key_id: string
+          stick_uid: string
+          usb_serial: string | null
+          usb_size_bytes: number
+          version: string | null
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          blocked_at?: string | null
+          blocked_by?: string | null
+          erase_ended_at?: string | null
+          erasing_laptop?: Json | null
+          erasing_since?: string | null
+          id?: string
+          last_seen_at?: string
+          org_id: string
+          permit_expires_at?: string | null
+          permit_id?: string | null
+          permit_issued_at?: string | null
+          registered_at?: string
+          status?: string
+          stick_key_id: string
+          stick_uid: string
+          usb_serial?: string | null
+          usb_size_bytes: number
+          version?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          blocked_at?: string | null
+          blocked_by?: string | null
+          erase_ended_at?: string | null
+          erasing_laptop?: Json | null
+          erasing_since?: string | null
+          id?: string
+          last_seen_at?: string
+          org_id?: string
+          permit_expires_at?: string | null
+          permit_id?: string | null
+          permit_issued_at?: string | null
+          registered_at?: string
+          status?: string
+          stick_key_id?: string
+          stick_uid?: string
+          usb_serial?: string | null
+          usb_size_bytes?: number
+          version?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eraser_stations_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eraser_stations_org_id_stick_key_id_fkey"
+            columns: ["org_id", "stick_key_id"]
+            isOneToOne: false
+            referencedRelation: "eraser_stick_keys"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
+      eraser_stick_keys: {
+        Row: {
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          key_hash: string
+          key_prefix: string
+          label: string
+          org_id: string
+        }
+        Insert: {
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash: string
+          key_prefix: string
+          label: string
+          org_id: string
+        }
+        Update: {
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          label?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eraser_stick_keys_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       evidence_objects: {
         Row: {
           agent_id: string | null
@@ -2555,6 +2709,7 @@ export type Database = {
         }
         Returns: Json
       }
+      approve_eraser_stations: { Args: { _ids: string[] }; Returns: number }
       authorize_job: {
         Args: {
           _agent: string
@@ -2563,6 +2718,11 @@ export type Database = {
           _job: string
         }
         Returns: string
+      }
+      block_eraser_stations: { Args: { _ids: string[] }; Returns: number }
+      cancel_eraser_stick_key: {
+        Args: { _block_sticks: boolean; _key_id: string }
+        Returns: number
       }
       cancel_job: {
         Args: { _job: string; _reason: string }
@@ -2639,6 +2799,10 @@ export type Database = {
           _ttl_hours: number
         }
         Returns: string
+      }
+      create_eraser_stick_key: {
+        Args: { _label: string; _org: string }
+        Returns: Json
       }
       create_invitation: {
         Args: {

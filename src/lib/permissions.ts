@@ -41,7 +41,9 @@ export type Capability =
   | "simulator.run"
   | "chromebooks.view"
   | "chromebooks.operate"
-  | "chromebooks.authorize";
+  | "chromebooks.authorize"
+  | "eraser.view"
+  | "eraser.manage";
 
 const MATRIX: Record<Capability, OrgRole[]> = {
   "org.settings": ["owner", "admin"],
@@ -67,6 +69,9 @@ const MATRIX: Record<Capability, OrgRole[]> = {
   "chromebooks.view": ["owner", "admin", "technician", "auditor"],
   "chromebooks.operate": ["owner", "admin", "technician"],
   "chromebooks.authorize": ["owner", "admin"],
+  // Mirrors migration 0030: staff see the company's eraser sticks; only owner/admin prepare, approve and block them.
+  "eraser.view": ["owner", "admin", "technician", "auditor"],
+  "eraser.manage": ["owner", "admin"],
 };
 
 export function can(role: OrgRole | null | undefined, capability: Capability): boolean {

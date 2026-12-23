@@ -19,6 +19,7 @@ import {
   ScrollText,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
   UserCog,
@@ -26,6 +27,7 @@ import {
   HardDrive,
   MapPin,
   Laptop,
+  Usb,
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -120,6 +122,13 @@ const NAV: { heading: string; items: NavItem[] }[] = [
       { to: "/app/simulator", label: "Agent simulator", icon: FlaskConical, cap: "simulator.run" },
       { to: "#", label: "Reports", icon: FileText, planned: "Phase 3" },
       { to: "#", label: "Billing & credits", icon: CreditCard, planned: "Phase 4" },
+    ],
+  },
+  {
+    heading: "NexWipe Eraser · Preview",
+    items: [
+      { to: "/app/eraser/prepare-stick", label: "Prepare stick", icon: Usb, cap: "eraser.manage" },
+      { to: "/app/eraser/sticks", label: "Sticks", icon: ShieldCheck, cap: "eraser.view" },
     ],
   },
   {

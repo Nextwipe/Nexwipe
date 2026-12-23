@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getEraserSigningReady } from "@/lib/eraser.functions";
 import { useOrg } from "@/lib/org-context";
 import { connectedLaptops, needsDbUpdate, type StickRow } from "@/lib/connected-device";
 
@@ -579,4 +580,65 @@ export function useLaptopEvents(laptopId: string | null) {
       return data;
     },
   });
+}
+
+// ----- NexWipe Eraser company sticks (migration 0030) -----
+
+/** Whether NexWipe has switched the eraser on for this company. No row = off. */
+export function useEraserAccess() {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: ["eraser-access", orgId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("eraser_org_access")
+        .select("enabled")
+        .eq("org_id", orgId)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.enabled ?? false;
+    },
+  });
+}
+
+export function useEraserStickKeys() {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: ["eraser-stick-keys", orgId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("eraser_stick_keys")
+        .select("id, label, created_at, cancelled_at")
+        .eq("org_id", orgId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Current sticks (rows of sticks that registered again are left out), newest first, refreshed every 15 s. */
+export function useEraserStations() {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: ["eraser-stations", orgId],
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      // ponytail: one page of 1000 sticks (PostgREST's limit); add paging when a company has more
+      const { data, error } = await supabase
+        .from("eraser_stations")
+        .select(
+          "id, stick_uid, stick_key_id, usb_serial, version, status, registered_at, last_seen_at, approved_by, permit_expires_at, erasing_laptop, erasing_since, erase_ended_at, eraser_stick_keys(label, cancelled_at)",
+        )
+        .eq("org_id", orgId)
+        .neq("status", "replaced")
+        .order("last_seen_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useEraserSigningReady() {
+  return useQuery({ queryKey: ["eraser-signing-ready"], queryFn: () => getEraserSigningReady() });
 }

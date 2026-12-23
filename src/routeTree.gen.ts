@@ -42,6 +42,8 @@ import { Route as AuthenticatedAppChromebooksIndexRouteImport } from './routes/_
 import { Route as AuthenticatedAppChromebooksRecordIdRouteImport } from './routes/_authenticated/app.chromebooks.$recordId'
 import { Route as AuthenticatedAppChromebooksResearchRouteImport } from './routes/_authenticated/app.chromebooks.research'
 import { Route as AuthenticatedAppConnectedDiscoveryIdRouteImport } from './routes/_authenticated/app.connected.$discoveryId'
+import { Route as AuthenticatedAppEraserPrepareStickRouteImport } from './routes/_authenticated/app.eraser.prepare-stick'
+import { Route as AuthenticatedAppEraserSticksRouteImport } from './routes/_authenticated/app.eraser.sticks'
 import { Route as AuthenticatedAppInventoryIndexRouteImport } from './routes/_authenticated/app.inventory.index'
 import { Route as AuthenticatedAppInventoryDeviceIdRouteImport } from './routes/_authenticated/app.inventory.$deviceId'
 import { Route as AuthenticatedAppJobsIndexRouteImport } from './routes/_authenticated/app.jobs.index'
@@ -224,6 +226,18 @@ const AuthenticatedAppConnectedDiscoveryIdRoute =
     path: '/connected/$discoveryId',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const AuthenticatedAppEraserPrepareStickRoute =
+  AuthenticatedAppEraserPrepareStickRouteImport.update({
+    id: '/eraser/prepare-stick',
+    path: '/eraser/prepare-stick',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppEraserSticksRoute =
+  AuthenticatedAppEraserSticksRouteImport.update({
+    id: '/eraser/sticks',
+    path: '/eraser/sticks',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppInventoryIndexRoute =
   AuthenticatedAppInventoryIndexRouteImport.update({
     id: '/inventory/',
@@ -316,6 +330,8 @@ export interface FileRoutesByFullPath {
   '/app/chromebooks/$recordId': typeof AuthenticatedAppChromebooksRecordIdRoute
   '/app/chromebooks/research': typeof AuthenticatedAppChromebooksResearchRoute
   '/app/connected/$discoveryId': typeof AuthenticatedAppConnectedDiscoveryIdRoute
+  '/app/eraser/prepare-stick': typeof AuthenticatedAppEraserPrepareStickRoute
+  '/app/eraser/sticks': typeof AuthenticatedAppEraserSticksRoute
   '/app/inventory/$deviceId': typeof AuthenticatedAppInventoryDeviceIdRoute
   '/app/jobs/$jobId': typeof AuthenticatedAppJobsJobIdRoute
   '/app/policies/$policyId': typeof AuthenticatedAppPoliciesPolicyIdRoute
@@ -359,6 +375,8 @@ export interface FileRoutesByTo {
   '/app/chromebooks/$recordId': typeof AuthenticatedAppChromebooksRecordIdRoute
   '/app/chromebooks/research': typeof AuthenticatedAppChromebooksResearchRoute
   '/app/connected/$discoveryId': typeof AuthenticatedAppConnectedDiscoveryIdRoute
+  '/app/eraser/prepare-stick': typeof AuthenticatedAppEraserPrepareStickRoute
+  '/app/eraser/sticks': typeof AuthenticatedAppEraserSticksRoute
   '/app/inventory/$deviceId': typeof AuthenticatedAppInventoryDeviceIdRoute
   '/app/jobs/$jobId': typeof AuthenticatedAppJobsJobIdRoute
   '/app/policies/$policyId': typeof AuthenticatedAppPoliciesPolicyIdRoute
@@ -405,6 +423,8 @@ export interface FileRoutesById {
   '/_authenticated/app/chromebooks/$recordId': typeof AuthenticatedAppChromebooksRecordIdRoute
   '/_authenticated/app/chromebooks/research': typeof AuthenticatedAppChromebooksResearchRoute
   '/_authenticated/app/connected/$discoveryId': typeof AuthenticatedAppConnectedDiscoveryIdRoute
+  '/_authenticated/app/eraser/prepare-stick': typeof AuthenticatedAppEraserPrepareStickRoute
+  '/_authenticated/app/eraser/sticks': typeof AuthenticatedAppEraserSticksRoute
   '/_authenticated/app/inventory/$deviceId': typeof AuthenticatedAppInventoryDeviceIdRoute
   '/_authenticated/app/jobs/$jobId': typeof AuthenticatedAppJobsJobIdRoute
   '/_authenticated/app/policies/$policyId': typeof AuthenticatedAppPoliciesPolicyIdRoute
@@ -451,6 +471,8 @@ export interface FileRouteTypes {
     | '/app/chromebooks/$recordId'
     | '/app/chromebooks/research'
     | '/app/connected/$discoveryId'
+    | '/app/eraser/prepare-stick'
+    | '/app/eraser/sticks'
     | '/app/inventory/$deviceId'
     | '/app/jobs/$jobId'
     | '/app/policies/$policyId'
@@ -494,6 +516,8 @@ export interface FileRouteTypes {
     | '/app/chromebooks/$recordId'
     | '/app/chromebooks/research'
     | '/app/connected/$discoveryId'
+    | '/app/eraser/prepare-stick'
+    | '/app/eraser/sticks'
     | '/app/inventory/$deviceId'
     | '/app/jobs/$jobId'
     | '/app/policies/$policyId'
@@ -539,6 +563,8 @@ export interface FileRouteTypes {
     | '/_authenticated/app/chromebooks/$recordId'
     | '/_authenticated/app/chromebooks/research'
     | '/_authenticated/app/connected/$discoveryId'
+    | '/_authenticated/app/eraser/prepare-stick'
+    | '/_authenticated/app/eraser/sticks'
     | '/_authenticated/app/inventory/$deviceId'
     | '/_authenticated/app/jobs/$jobId'
     | '/_authenticated/app/policies/$policyId'
@@ -806,6 +832,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppConnectedDiscoveryIdRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/_authenticated/app/eraser/prepare-stick': {
+      id: '/_authenticated/app/eraser/prepare-stick'
+      path: '/eraser/prepare-stick'
+      fullPath: '/app/eraser/prepare-stick'
+      preLoaderRoute: typeof AuthenticatedAppEraserPrepareStickRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/app/eraser/sticks': {
+      id: '/_authenticated/app/eraser/sticks'
+      path: '/eraser/sticks'
+      fullPath: '/app/eraser/sticks'
+      preLoaderRoute: typeof AuthenticatedAppEraserSticksRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
     '/_authenticated/app/inventory/': {
       id: '/_authenticated/app/inventory/'
       path: '/inventory'
@@ -894,6 +934,8 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppChromebooksRecordIdRoute: typeof AuthenticatedAppChromebooksRecordIdRoute
   AuthenticatedAppChromebooksResearchRoute: typeof AuthenticatedAppChromebooksResearchRoute
   AuthenticatedAppConnectedDiscoveryIdRoute: typeof AuthenticatedAppConnectedDiscoveryIdRoute
+  AuthenticatedAppEraserPrepareStickRoute: typeof AuthenticatedAppEraserPrepareStickRoute
+  AuthenticatedAppEraserSticksRoute: typeof AuthenticatedAppEraserSticksRoute
   AuthenticatedAppInventoryDeviceIdRoute: typeof AuthenticatedAppInventoryDeviceIdRoute
   AuthenticatedAppJobsJobIdRoute: typeof AuthenticatedAppJobsJobIdRoute
   AuthenticatedAppPoliciesPolicyIdRoute: typeof AuthenticatedAppPoliciesPolicyIdRoute
@@ -923,6 +965,9 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
     AuthenticatedAppChromebooksResearchRoute,
   AuthenticatedAppConnectedDiscoveryIdRoute:
     AuthenticatedAppConnectedDiscoveryIdRoute,
+  AuthenticatedAppEraserPrepareStickRoute:
+    AuthenticatedAppEraserPrepareStickRoute,
+  AuthenticatedAppEraserSticksRoute: AuthenticatedAppEraserSticksRoute,
   AuthenticatedAppInventoryDeviceIdRoute:
     AuthenticatedAppInventoryDeviceIdRoute,
   AuthenticatedAppJobsJobIdRoute: AuthenticatedAppJobsJobIdRoute,
