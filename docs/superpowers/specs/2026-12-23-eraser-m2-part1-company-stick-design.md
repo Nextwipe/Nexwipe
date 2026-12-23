@@ -17,7 +17,8 @@ copied stick can be stopped. The owner will train the people who use it, so the 
 ## Non-goals (later parts)
 Report upload, signatures and certificates (part 2); scrap flow (3); process modes, custom fields and other stick
 settings (4); missing standards (5); Stick Creator (6; Etcher until then); remote control, credits, 802.1X, VLAN, proxy.
-Laptop and drive details are **not** sent to the app in part 1, only the stick's own status.
+Percentage, time left and results in the app are part 2 (proposed "Live erasures" page). Part 1 sends only the stick's
+status and the "being erased" notice below; no drive details.
 
 ## Anti-goals (failure even if it works)
 - A stick erases without a valid permit, or a changed, copied or expired permit is accepted.
@@ -100,6 +101,11 @@ approved ("Use another USB stick") *(call)*. Accepted limit: cheap sticks that a
 - New sidebar group **NexWipe Eraser**, marked **Preview**: **Prepare stick**, **Sticks**, **Training guide**.
 - **Sticks:** code, setup name, status (Waiting / Approved / Blocked), last online, permit end, version, who approved.
   Approve many (tick boxes, at most 100 at once) and Block. Staff can see it; only owner/admin with two-step sign-in acts.
+- **"Being erased" notice (owner asked 2026-12-23):** when online, a stick tells the app at once when a wipe starts and
+  when the last one ends, with the laptop's maker, model and serial. **Sticks** then shows "Erasing — Dell Inspiron 3585, since
+  10:42", afterwards "Finished 11:30 — see the report on the stick". It never says "Erased": the result comes with the
+  report in part 2. No contact during a wipe → "Was erasing, last seen 10:55", never a guess. Failing to send the notice
+  never delays or stops a wipe.
 - **Image download** reuses the existing upload/promote/download code with its own folder `eraser-image/`. The company
   image is **not promoted until it passes the milestone's Dell session**; until then the page says "Not released yet".
 
@@ -116,9 +122,9 @@ RLS, hidden key hashes and rate limits follow 0028. App users only read; changes
 (AAL2). Approval is done by the database function; the app server then signs a permit for approved stations only.
 
 ### Station API
-New files under `src/server/agent-api/eraser/`, same handler and address: register, check in (returns status, server time
+New files under `src/server/agent-api/eraser/`, same handler and address: register, check in (sends idle/erasing and the laptop; returns status, server time
 and, when due, a permit) and credential renewal. Same sign-in rules as today: credential, timestamp, one-time nonce.
-Check-in every 30 s while waiting, every 5 min once approved *(call)*.
+Check-in every 30 s while waiting, every 5 min once approved, every minute during a wipe *(call)*.
 
 ### Signing key
 A small script makes the key pair. The private key goes only into a Lovable secret, added by the owner; the public key goes
