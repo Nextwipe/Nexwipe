@@ -10,6 +10,7 @@ Managed automatically by Lovable Cloud (do not edit `.env` by hand):
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | browser | Public key (safe; RLS protects data) |
 | `VITE_SUPABASE_PROJECT_ID` | browser | Project id |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | server only | Server functions; service key never reaches the browser or an agent |
+| `ERASER_PERMIT_KEY` | server only | Signs the 30-day permits of company eraser sticks. Made with `bun scripts/make-permit-key.ts <key id> <file outside the repository>`; add the file's content as a Lovable secret. Missing or wrong: sticks register and wait, nothing can erase |
 
 Future (not yet required): Stripe test keys (Phase 4), report-signing key reference (Phase 3).
 

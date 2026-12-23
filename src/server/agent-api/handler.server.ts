@@ -22,6 +22,7 @@ import {
   parseTimestampHeader,
   statusForDbCode,
 } from "@/lib/agent-api/schemas";
+import { handleEraserRequest } from "./eraser/handler.server";
 
 class ApiError extends Error {
   constructor(
@@ -136,7 +137,8 @@ function credentialInfo(agent: AgentIdentity) {
   };
 }
 
-async function authenticate(request: Request): Promise<AgentIdentity> {
+/** Credential, timestamp and one-time nonce of a signed-in request, as the *_authenticate functions take them. */
+function signIn(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const credential = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!credential) throw new ApiError(401, "unauthorized", "Missing agent credential");
@@ -144,11 +146,19 @@ async function authenticate(request: Request): Promise<AgentIdentity> {
   if (!ts) throw new ApiError(401, "unauthorized", "Missing or invalid X-ND-Timestamp header");
   const nonce = request.headers.get("x-nd-nonce");
   if (!nonce) throw new ApiError(401, "unauthorized", "Missing X-ND-Nonce header");
-  return rpc<AgentIdentity>("agent_authenticate", {
-    _credential: credential,
-    _nonce: nonce,
-    _timestamp: ts.toISOString(),
-  });
+  return { _credential: credential, _nonce: nonce, _timestamp: ts.toISOString() };
+}
+
+/**
+ * Rate-limit bucket for enrolling with a stick key, never trusted for access: a forged header escapes the per-source
+ * limit but not the global one, and keys are 256-bit random, so guessing is not practical either way.
+ */
+function requestSource(request: Request): string {
+  return (
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown"
+  );
 }
 
 function jobIdFrom(segment: string | undefined): string {
@@ -187,13 +197,7 @@ export async function handleAgentRequest(request: Request, splat: string): Promi
     if (method === "POST" && parts.length === 1 && parts[0] === "enroll") {
       const body = await readBody(request, EnrollRequest);
       if (body.stick_key) {
-        // Org stick key: the SQL counts wrong keys per source and globally. The source is only a rate-limit
-        // bucket, never trusted for access; a forged header escapes the per-source limit but not the global one,
-        // and keys are 256-bit random, so guessing is not practical either way.
-        const source =
-          request.headers.get("cf-connecting-ip") ??
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-          "unknown";
+        // Org stick key: the SQL counts wrong keys per source and globally.
         const res = await rpc("agent_enroll_stick", {
           _key: body.stick_key,
           _stick_uid: body.stick_id,
@@ -203,7 +207,7 @@ export async function handleAgentRequest(request: Request, splat: string): Promi
           _version: body.agent_version ?? null,
           _platform: body.platform ?? null,
           _hostname: body.hostname ?? null,
-          _source: source,
+          _source: requestSource(request),
         });
         if (res["ok"] === false) {
           const status =
@@ -231,7 +235,14 @@ export async function handleAgentRequest(request: Request, splat: string): Promi
       });
     }
 
-    const agent = await authenticate(request);
+    if (parts[0] === "eraser") {
+      const api = { json, readBody, rpc, signIn, source: requestSource };
+      const res = parts.length === 2 && (await handleEraserRequest(request, parts[1] ?? "", api));
+      if (res) return res;
+      throw new ApiError(404, "not_found", `No endpoint ${method} /${parts.join("/")}`);
+    }
+
+    const agent = await rpc<AgentIdentity>("agent_authenticate", signIn(request));
     const a = agent.agent_id;
 
     if (method === "POST" && parts.length === 1 && parts[0] === "heartbeat") {

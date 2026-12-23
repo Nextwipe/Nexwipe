@@ -336,6 +336,60 @@ paths:
         "200": { description: Rotated, content: { application/json: { schema: { type: object, properties: { credential: { type: string }, expires_at: { type: string, format: date-time }, previous_valid_until: { type: string, format: date-time } } } } } }
         "401": { $ref: "#/components/responses/Error" }
         "409": { description: This credential was already rotated }
+  /eraser/enroll:
+    post:
+      security: []
+      summary: Register a company eraser stick with the company's setup key; it then waits for approval in the app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stick_key, stick_id, usb_size_bytes, version]
+              properties:
+                stick_key: { type: string, pattern: "^nwesk_[0-9a-f]{64}$" }
+                stick_id: { type: string, pattern: "^[0-9a-f]{32}$", description: Random id the stick creates on first start }
+                usb_serial: { type: string, maxLength: 120, nullable: true, description: Without it the stick cannot be approved }
+                usb_size_bytes: { type: integer, minimum: 1 }
+                version: { type: string, maxLength: 40 }
+      responses:
+        "201": { description: Registered. The credential (nwest_…) is not shown again., content: { application/json: { schema: { type: object, properties: { station_id: { type: string, format: uuid }, credential: { type: string }, status: { type: string, enum: [waiting] } } } } } }
+        "401": { description: "Wrong setup key (unauthorized) or cancelled setup file (setup_cancelled)" }
+        "403": { description: "Stick blocked (blocked) or company not switched on (not_enabled)" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { description: Too many wrong setup keys from this address }
+  /eraser/checkin:
+    post:
+      summary: Contact of a registered eraser stick (credential nwest_…); keeps the credential alive for 90 days
+      parameters: [{ $ref: "#/components/parameters/Timestamp" }, { $ref: "#/components/parameters/Nonce" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, erasing]
+              properties:
+                version: { type: string, maxLength: 40 }
+                permit_id: { type: string, format: uuid, nullable: true, description: Permit the stick holds now }
+                erasing: { type: boolean }
+                laptop: { type: object, nullable: true, properties: { manufacturer: { type: string, nullable: true }, model: { type: string, nullable: true }, serial: { type: string, nullable: true } } }
+      responses:
+        "200":
+          description: Status, and a signed 30-day permit when one is due
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [waiting, approved, blocked, not_enabled] }
+                  server_time: { type: string, format: date-time }
+                  signing_ready: { type: boolean, description: "false: the server has no signing key, so no permits are issued" }
+                  next_checkin_seconds: { type: integer }
+                  permit: { type: string, description: "nwp1.<key id>.<base64url JSON>.<base64url Ed25519 signature>" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /reconcile:
     post:
       summary: After reconnecting, compare local and server state per job

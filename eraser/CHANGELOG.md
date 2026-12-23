@@ -9,6 +9,7 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-23
+- **Company sticks, app server part (step 1.4):** the NexWipe app can now register a stick, answer its regular check-ins and sign the 30-day permit. The signing key is a server secret; without it sticks only wait and nothing can erase. Not live yet, and no stick uses it yet.
 - **Company sticks, database part (milestone 2, step 1.3):** the database can now keep a company's eraser sticks: registering, approving, blocking, the 30-day permit and the per-company switch (off for everyone). Tested on a local throwaway database only; not yet applied to the live one, and nothing uses it yet.
 
 ## 2026-12-21

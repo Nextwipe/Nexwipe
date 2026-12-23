@@ -1,0 +1,18 @@
+{
+  "about": "Made by signPermit with a throwaway key whose private half was deleted. Never put this key in an image.",
+  "keys": {
+    "test-fixture": "rUZbB1HGP5VY13jZ2t/ohVAY3eie7E/6KdRlIozTCdA="
+  },
+  "token": "nwp1.test-fixture.eyJwZXJtaXRfaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJzdGF0aW9uX2lkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwic3RpY2tfaWQiOiJhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMSIsInVzYl9zZXJpYWwiOiJURVNUU04tVVNCMSIsInVzYl9zaXplX2J5dGVzIjoxNjAwODYwOTc5Miwib3JnX2lkIjoiMzMzMzMzMzMtMzMzMy00MzMzLTgzMzMtMzMzMzMzMzMzMzMzIiwib3JnX25hbWUiOiJNw7xsbGVyICYgU8O2aG5lIiwiaXNzdWVkX2F0IjoxNzk4MDIwMDAwLCJleHBpcmVzX2F0IjoxODAwNjEyMDAwfQ.5AP8xao9LDZQnUdQl6hktUpx9D5P7qU6tv8nIscAimf9VTvprXFVXKO8DfmpAW906qfuGV3lW4TE-T1l8t4oBA",
+  "claims": {
+    "permit_id": "11111111-1111-4111-8111-111111111111",
+    "station_id": "22222222-2222-4222-8222-222222222222",
+    "stick_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "usb_serial": "TESTSN-USB1",
+    "usb_size_bytes": 16008609792,
+    "org_id": "33333333-3333-4333-8333-333333333333",
+    "org_name": "Müller & Söhne",
+    "issued_at": 1798020000,
+    "expires_at": 1800612000
+  }
+}
