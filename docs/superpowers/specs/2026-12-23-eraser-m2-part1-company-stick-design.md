@@ -1,6 +1,6 @@
 # Eraser M2 part 1 — Company stick: connect, approve, erase (design)
 
-Status: **waiting for the owner's approval.** Milestone 2 parts: `docs/plans/blancco-replica/before-we-start/build-order.md`.
+Status: **approved by the owner 2026-12-23.** Milestone 2 parts: `docs/plans/blancco-replica/before-we-start/build-order.md`.
 Items marked *(call)* are Claude's decisions, not the owner's; change any of them.
 
 ## Why
@@ -109,9 +109,9 @@ approved ("Use another USB stick") *(call)*. Accepted limit: cheap sticks that a
 - **Image download** reuses the existing upload/promote/download code with its own folder `eraser-image/`. The company
   image is **not promoted until it passes the milestone's Dell session**; until then the page says "Not released yet".
 
-### Which companies may use it — OWNER TO DECIDE
+### Which companies may use it (owner approved the switch 2026-12-23)
 Public sign-up is open, so without a limit anyone with a verified email could create a company, download an image that
-erases and approve their own sticks. Proposed: a **per-company switch, off by default**, that only NexWipe can turn on
+erases and approve their own sticks. So: a **per-company switch, off by default**, that only NexWipe can turn on
 (through Lovable; no app user can). The database checks it when a setup file is made, a stick registers or is approved, and
 before the image download and each permit. Turning it off stops new permits; it ends within 30 days on offline sticks.
 

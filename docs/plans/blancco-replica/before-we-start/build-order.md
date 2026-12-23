@@ -174,6 +174,11 @@ reports appear in the app, and `docs/STATUS.md` is updated.
 
 - **Moved to milestone 3 (owner approved):** rarely used step 04 screen settings, e.g. 802.1X, VLAN, network share,
   proxy, screensaver. They stay in the plan.
+- **For the part 2 design (told to the owner 2026-12-23):** reports wait signed on the stick and are sent when it is next
+  online, on any laptop; "N reports not sent yet" on the screen; manual upload of the report file in the app; a certificate
+  only after the report arrived, its signature checked and the result is Erased; guide rule "connect every stick at the end
+  of the day, don't ship a laptop until the app says Erased". Proposed: a watch-only "Live erasures" page (percentage,
+  time left; "Offline, last seen …"), to confirm in that design.
 - **SATA drives: overwrite only** on company sticks until a SATA laptop has been tested.
 
 ## Milestone 3 — Full Blancco parity for Windows devices (≈ months 6–10)
