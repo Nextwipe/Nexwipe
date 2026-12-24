@@ -1,4 +1,4 @@
-// NexWipe Eraser laptop screen: shows drives and warnings. Erasing appears only on a lab stick (GET /api/erase).
+// NexWipe Eraser laptop screen: shows drives and warnings. Erasing appears only on lab and company sticks (GET /api/erase).
 "use strict";
 const $ = (id) => document.getElementById(id);
 const LEVEL = { block: "BLOCKS ERASURE", warn: "WARNING", info: "INFO" };
@@ -121,9 +121,10 @@ async function poll(rescan) {
   setTimeout(() => poll(false), 2000);
 }
 
-// ---- erasing (lab stick only) ------------------------------------------------------------------------------
+// ---- erasing (lab and company sticks) ------------------------------------------------------------------------------
 const drivesById = {};
 let erase = { enabled: false }, target = null;
+let stick = { can_erase: false };   // company stick: GET /api/link
 let reportExists = false;  // after a restart there are no jobs, but the kept report must still open
 const pctOf = (j) => (j.total_bytes ? Math.min(100, Math.floor((100 * j.done_bytes) / j.total_bytes)) : 0);
 
@@ -174,7 +175,10 @@ function alertLine(driveId, text) {
 function renderErase() {
   document.body.classList.toggle("lab", !!erase.lab_image);
   $("report-btn").hidden = !((erase.jobs || []).length || reportExists);
-  if (erase.enabled) {
+  if (erase.company) {
+    $("badge").textContent = "Preview";
+    $("banner").hidden = true;
+  } else if (erase.enabled) {
     $("badge").textContent = "LAB BUILD · erases only listed test drives";
     $("banner").textContent = "Lab stick: it can erase only the test drives on its list. Never use it on a customer's laptop.";
   } else if (erase.lab_image) {
@@ -189,6 +193,10 @@ function renderErase() {
     if (!erase.enabled) continue;
     const jobs = (erase.jobs || []).filter((j) => j.serial === d.serial);
     const job = jobs[jobs.length - 1];
+    // Redrawn only when something changed: a redraw drops the keyboard focus and can swallow a click.
+    const key = JSON.stringify([jobs, erase.interrupted, erase.lab_serials, (erase.blocked || {})[d.id], stick.can_erase]);
+    if (area.drawnFor === key) continue;
+    area.drawnFor = key;
     const kids = [];
     const busy = job && job.state !== "done";
     if (job) kids.push(...jobView(job));
@@ -199,7 +207,8 @@ function renderErase() {
       kids.push(el("div", { class: "w warn" }, `Power was lost while this drive was erasing itself (${fwCut.command}). Result: Not erased. Start the erase again.`
         + ((d.interface || "").startsWith("sata") ? ` The drive may be locked with password NexWipe; starting the erase again unlocks it first.` : "")));
     }
-    if (!busy) {
+    if (!busy && erase.company) kids.push(...companyActions(d, job, cut));
+    else if (!busy) {
       if ((erase.lab_serials || []).includes(d.serial)) {
         const b = el("button", { type: "button", class: "danger-btn" }, job ? "Erase again…" : "Erase…");
         b.addEventListener("click", () => openConfirm(d, cut));
@@ -209,6 +218,30 @@ function renderErase() {
     area.replaceChildren(...kids);
   }
 }
+
+function companyActions(d, job, cut) {
+  const why = (erase.blocked || {})[d.id];
+  if (why) return [el("div", { class: "w warn" }, el("span", { class: "lvl" }, "CANNOT ERASE"), el("span", {}, why))];
+  const b = el("button", stick.can_erase ? { type: "button", class: "danger-btn" } : { type: "button" },
+    stick.can_erase ? (job ? "Erase again…" : "Erase…") : "Practice (erases nothing)…");
+  b.addEventListener("click", () => (stick.can_erase ? openConfirm(d, cut) : practice(d)));
+  return [el("div", { class: "row" }, b, stick.can_erase ? null : el("span", { class: "unknown" }, "No erasing until this stick is ready (see the top of the screen)."))];
+}
+
+const dryText = (r) => `Would run on ${r.device}: ${r.steps.join(" → ")} · check ${r.verify_pct}%`
+  + (r.command ? ` · drive's own command: ${r.command}` : "") + ". Nothing was erased.";
+
+async function practice(d) {
+  $("practice-out").textContent = "";
+  $("practice").showModal();
+  try {
+    const r = await post("/api/erase", { drive: d.id, serial: d.serial, standard: erase.default_standard, verify_pct: erase.default_verify_pct, dry_run: true });
+    $("practice-out").textContent = `${d.model || "Model not reported"} · serial ${d.serial}. ${dryText(r)}`;
+  } catch (e) {
+    $("practice-out").textContent = e.message;
+  }
+}
+$("practice-close").addEventListener("click", () => $("practice").close());
 
 function showSteps() {
   const key = $("std").value;
@@ -244,8 +277,7 @@ $("std").addEventListener("change", showSteps);
 $("dry").addEventListener("click", async () => {
   try {
     const r = await post("/api/erase", { drive: target.id, serial: target.serial, standard: $("std").value, verify_pct: Number($("pct").value), dry_run: true });
-    $("dry-out").textContent = `Would run on ${r.device}: ${r.steps.join(" → ")} · check ${r.verify_pct}%`
-      + (r.command ? ` · drive's own command: ${r.command}` : "") + ". Nothing was erased.";
+    $("dry-out").textContent = dryText(r);
   } catch (e) {
     $("dry-out").textContent = e.message;
   }
@@ -262,9 +294,71 @@ $("yes").addEventListener("click", async () => {
   }
 });
 
+// ---- company stick: status bar and Wi-Fi ------------------------------------------------------------------
+const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };   // unchanged = not announced again
+
+function renderStick() {
+  $("stick").hidden = false;
+  $("stick").className = `stick tone-${stick.tone || "wait"}`;
+  setText("stick-title", stick.title || "Starting…");
+  setText("stick-help", stick.help || "");
+  const net = stick.network;
+  setText("stick-more", [stick.org_name, stick.code ? `stick ${stick.code}` : "",
+    net ? (net.kind === "wifi" ? `Wi-Fi ${net.name}` : "network cable") : "offline"].filter(Boolean).join(" · "));
+  $("stick-code").hidden = stick.state !== "waiting";
+  setText("stick-code", stick.code || "");
+}
+
+async function findWifi() {
+  const list = $("wifi-list");
+  list.replaceChildren(el("p", { class: "unknown" }, "Searching…"));
+  let r = { networks: [] };
+  try { r = await (await fetch("/api/wifi", { cache: "no-store" })).json(); } catch (e) { /* shown as none found */ }
+  const rows = (r.networks || []).map((n) => {
+    const b = el("button", { type: "button" }, n.ssid, el("span", { class: "unknown" }, ` ${n.signal}%${n.secure ? "" : " · open"}`));
+    if (n.enterprise) { b.disabled = true; b.append(" · needs a user name, not supported"); }
+    b.addEventListener("click", () => { $("ssid").value = n.ssid; $("psk").focus(); });
+    return b;
+  });
+  list.replaceChildren(...(rows.length ? rows : [el("p", { class: "unknown" }, r.message || "No Wi-Fi found. You can type the name below, or use a cable.")]));
+}
+
+$("wifi-btn").addEventListener("click", () => {
+  $("wifi-error").textContent = "";
+  $("wifi").showModal();
+  $("ssid").focus();
+  findWifi();
+});
+$("wifi-again").addEventListener("click", findWifi);
+$("wifi-close").addEventListener("click", () => $("wifi").close());
+$("wifi").addEventListener("close", () => { $("psk").value = ""; showPassword(false); });
+function showPassword(on) {
+  $("psk").type = on ? "text" : "password";
+  $("psk-show").setAttribute("aria-pressed", String(on));
+}
+$("psk-show").addEventListener("click", () => showPassword($("psk").type === "password"));
+$("wifi-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("wifi-error").textContent = "";
+  $("wifi-join").disabled = true;
+  $("wifi-join").textContent = "Connecting…";
+  try {
+    const r = await post("/api/wifi", { ssid: $("ssid").value, password: $("psk").value });
+    if (r.ok) $("wifi").close(); else $("wifi-error").textContent = r.message;
+  } catch (e) {
+    $("wifi-error").textContent = e.message;
+  }
+  $("wifi-join").disabled = false;
+  $("wifi-join").textContent = "Connect";
+});
+
 async function loadErase() {
   try {
     erase = await (await fetch("/api/erase", { cache: "no-store" })).json();
+    if (erase.company) {
+      stick = await (await fetch("/api/link", { cache: "no-store" })).json();
+      renderStick();
+    }
   } catch (e) {
     return;
   }
@@ -285,4 +379,4 @@ $("report-btn").addEventListener("click", async () => {
 $("report-back").addEventListener("click", () => $("report").close());
 poll(false);
 fetch("/api/report", { cache: "no-store" }).then((r) => r.json()).then((st) => { reportExists = !!st.exists; renderErase(); }, () => {});
-loadErase().then(() => { if (erase.lab_image) setInterval(loadErase, 1500); });
+loadErase().then(() => { if (erase.lab_image || erase.company) setInterval(loadErase, 1500); });

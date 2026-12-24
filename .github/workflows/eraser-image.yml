@@ -1,6 +1,8 @@
-# Builds the NexWipe Eraser preview image (detection only, no erasing) on a GitHub Linux machine.
+# Builds the NexWipe Eraser images on GitHub Linux machines, one machine per image.
 # Separate from "Build NexWipe stick image" (the read-only station): different image, never uploaded to the app.
-# Result: Actions run page -> Artifacts -> nexwipe-eraser-preview-<commit> (.img.xz for a stick).
+# Every push: the normal image (detection only), the company image (erases only with a valid permit from the app; not
+# released until its test on a real laptop) and the company-test image, which is started in virtual laptops and never kept.
+# Result: Actions run page -> Artifacts (.img.xz for a stick).
 # LAB image (can erase, only drives in eraser/image/lab-serials.txt): Actions -> "Run workflow" -> tick "lab"
 # (that run builds only the lab image).
 name: Build NexWipe Eraser image
@@ -21,15 +23,20 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-cryptography testdisk parted
+
       - name: Eraser engine tests (includes the erase-command safety checks)
         working-directory: eraser
-        run: python3 -m unittest discover -s tests
+        run: /usr/bin/python3 -m unittest discover -s tests
 
       - name: Overwrite engine on real Linux disks (loop devices + kernel bad sectors; not part of the stick)
         working-directory: eraser
@@ -37,10 +44,20 @@ jobs:
 
       - name: Marker test on a loop disk (fill -> FAIL, zero -> PASS; Ubuntu-side lab tool, not part of the stick)
         working-directory: eraser
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends testdisk parted
-          sudo timeout 900 bash tests/marker_ci.sh
+        run: sudo timeout 900 bash tests/marker_ci.sh
+
+  build:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.lab) && '["lab"]' || '["production", "company", "company-test"]') }}
+    env:
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Install build tools
         run: |
@@ -48,16 +65,33 @@ jobs:
           sudo apt-get install -y --no-install-recommends debootstrap debian-archive-keyring \
             squashfs-tools gdisk dosfstools mtools e2fsprogs xz-utils
 
-      # A lab run builds only the lab image (faster); the normal image of the same commit comes from its push run.
-      - name: Build image (includes the no-erase-tools check)
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.lab) }}
-        run: sudo ./eraser/image/build.sh
+      - name: Virtual laptop tools and a throwaway test key
+        if: ${{ matrix.variant == 'company-test' }}
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf python3-cryptography
+          /usr/bin/python3 eraser/tests/vm/run.py keys "$RUNNER_TEMP/vm"
 
-      - name: Build LAB image (only when started by hand with "lab" ticked)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.lab }}
-        run: sudo ND_VARIANT=lab ./eraser/image/build.sh
+      - name: Build image (includes the image safety check)
+        run: |
+          sudo ND_VARIANT="$VARIANT" ND_TEST_KEYS="$RUNNER_TEMP/vm/public.json" ND_TEST_SERVER=http://10.0.2.2:8100 \
+            ./eraser/image/build.sh
+
+      - name: Start the company stick in virtual laptops (wait, approve, erase, offline, blocked, copied, ended, wrong clock)
+        if: ${{ matrix.variant == 'company-test' }}
+        timeout-minutes: 40
+        run: |
+          sudo /usr/bin/python3 eraser/tests/vm/run.py test eraser/image/build/*-company-test.img "$RUNNER_TEMP/vm" vm-evidence
+          sudo chown -R "$USER" vm-evidence
+
+      - uses: actions/upload-artifact@v4   # pictures of the laptop screen and start-up logs, never the test image
+        if: ${{ always() && matrix.variant == 'company-test' }}
+        with:
+          name: company-stick-virtual-laptop-${{ github.sha }}
+          retention-days: 30
+          path: vm-evidence/
 
       - name: Compress and fingerprint
+        if: ${{ matrix.variant != 'company-test' }}
         working-directory: eraser/image/build
         run: |
           sudo xz -T0 -6 -k ./*.img
@@ -65,25 +99,14 @@ jobs:
           cat ./*.sha256 components.sha256
           ls -la
 
+      # Separate downloads with clear names, so an image that can erase is never mistaken for the normal one.
       - uses: actions/upload-artifact@v4
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.lab) }}
+        if: ${{ matrix.variant != 'company-test' }}
         with:
-          name: nexwipe-eraser-preview-${{ github.sha }}
+          name: ${{ matrix.variant == 'lab' && 'nexwipe-eraser-LAB-erases-test-drives' || matrix.variant == 'company' && 'nexwipe-eraser-COMPANY-not-released' || 'nexwipe-eraser-preview' }}-${{ github.sha }}
           retention-days: 30
           compression-level: 0
           path: |
-            eraser/image/build/*-production.img.xz
+            eraser/image/build/*.img.xz
             eraser/image/build/*.sha256
             eraser/image/build/installed-packages.txt
-
-      # Separate download, so the lab image (which can erase) is never mistaken for the normal one.
-      - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.lab }}
-        with:
-          name: nexwipe-eraser-LAB-erases-test-drives-${{ github.sha }}
-          retention-days: 30
-          compression-level: 0
-          path: |
-            eraser/image/build/*-lab.img.xz
-            eraser/image/build/*-lab.img.sha256
-            eraser/image/build/image-xz.sha256

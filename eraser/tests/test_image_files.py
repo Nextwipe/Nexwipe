@@ -1,13 +1,16 @@
 """Stick image recipe checks that run without Linux. Run from eraser/: python3 -m unittest discover -s tests"""
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ERASER = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 IMAGE = os.path.join(ERASER, "image")
+ERASING = "if [[ $ERASES == 1 ]]; then   # lab and company images"
 
 
 def verify(root, *variant):
@@ -35,10 +38,51 @@ class VerifyImageTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     def test_verify_passes_network_service(self):
+        self.company()
+        p = verify(self.root, "company")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def company(self):
+        """The parts build.sh puts into a company image."""
+        self.add_erase_engine()
         shutil.copytree(os.path.join(ERASER, "engine", "nw_link"), os.path.join(self.root, "opt/nw-eraser/nw_link"),
                         ignore=shutil.ignore_patterns("__pycache__"))
-        p = verify(self.root)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        shutil.copytree(os.path.join(IMAGE, "rootfs-company"), self.root, dirs_exist_ok=True)
+        os.makedirs(os.path.join(self.root, "etc/nw-eraser"))
+        with open(os.path.join(self.root, "etc/nw-eraser/servers.json"), "w") as f:
+            subprocess.run([sys.executable, os.path.join(IMAGE, "servers.py")], stdout=f, check=True)
+
+    def put(self, path, text):
+        path = os.path.join(self.root, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+
+    def test_company_image_refuses_lab_and_test_parts(self):
+        eng = "etc/systemd/system/nw-engine.service.d/"
+        keys, servers = "opt/nw-eraser/nw_eraser/permit_keys.json", "etc/nw-eraser/servers.json"
+        for path, text, why in (("etc/nw-eraser/lab-serials.txt", "", "lab list"), (eng + "lab.conf", "", "lab list"),
+                                (keys, '{"test-ci": "x"}', "test key"), (keys, '{"other": "x"}', "differ from the repository"),
+                                (servers, '{"test": true, "servers": ["http://10.0.2.2:8100"]}', "production addresses"),
+                                (servers, '{"servers": ["https://nexwipe.co", "https://evil.example"]}', "production addresses"),
+                                ("opt/nw-eraser/guest_check.py", "", "CI test program"), (eng + "company.conf", "", "company mode"),
+                                ("opt/nw-eraser/nw_link/x.py", 'a = "--sanitize-block-erase"', "erase or change command")):
+            with self.subTest(path=path, text=text):
+                self.tearDown()
+                self.setUp()
+                self.company()
+                self.put(path, text)
+                p = verify(self.root, "company")
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn(why, p.stdout)
+
+    def test_other_images_carry_no_company_part(self):
+        self.company()
+        for variant in ("production", "lab"):
+            with self.subTest(variant=variant):
+                p = verify(self.root, variant)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn("company part", p.stdout)
 
     def add_erase_engine(self):
         shutil.copytree(os.path.join(ERASER, "engine", "nw_erase"), os.path.join(self.root, "opt/nw-eraser/nw_erase"),
@@ -50,7 +94,7 @@ class VerifyImageTest(unittest.TestCase):
             with self.subTest(variant=variant):
                 p = verify(self.root, *variant)
                 self.assertNotEqual(p.returncode, 0)
-                self.assertIn("erase engine (nw_erase) in a non-lab image", p.stdout)
+                self.assertIn("erase engine (nw_erase) in an image that may not erase", p.stdout)
         p = verify(self.root, "lab")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
@@ -75,7 +119,7 @@ class VerifyImageTest(unittest.TestCase):
 
     def test_lab_build_bits(self):
         b = read("build.sh")
-        self.assertIn('if [[ "$VARIANT" == "lab" ]]; then', b)
+        self.assertIn('ERASES=0; [[ "$VARIANT" == "lab" || $COMPANY == 1 ]] && ERASES=1', b)
         self.assertIn('cp -r "$ENGINE_SRC/nw_erase"', b)
         self.assertIn('rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt"', b)  # never left behind for a later image
         self.assertIn('verify-image.sh" "$ROOT" "$VARIANT"', b)
@@ -83,7 +127,7 @@ class VerifyImageTest(unittest.TestCase):
         self.assertIn("ProtectKernelTunables=no", b)              # rtcwake + size rescan write to /sys (lab only)
         self.assertIn("What=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1", b)  # this stick only
         self.assertIn("Options=rw,", b)    # lab only: the report goes to NEXWIPE/reports (part 5)
-        self.assertIn('"$ROOT/etc/systemd/system/run-nwstick.mount"', b.split('if [[ "$VARIANT" == "lab" ]]')[0])
+        self.assertIn('"$ROOT/etc/systemd/system/run-nwstick.mount"', b.split(ERASING)[0])
         self.assertEqual([l for l in read("lab-serials.txt").splitlines() if l.strip() and not l.startswith("#")], [])
 
     def test_verify_catches_erase_string(self):
@@ -152,7 +196,7 @@ class RecipeTest(unittest.TestCase):
         self.assertIn("plymouth quit", read("rootfs/etc/systemd/system/nw-text.service"))
 
     def test_lab_mount_rw_flush(self):
-        lab = read("build.sh").split('if [[ "$VARIANT" == "lab" ]]; then')[1].split("\nfi\n")[0]
+        lab = read("build.sh").split(ERASING)[1].split("\nfi\n")[0]
         mount = next(l for l in lab.splitlines() if "Where=/run/nwstick" in l and "Options=" in l)
         self.assertIn("Options=rw,nosuid,nodev,noexec,noatime,nofail,flush,umask=0022,", mount)
 
@@ -164,8 +208,8 @@ class RecipeTest(unittest.TestCase):
 
     def test_normal_image_mount_untouched(self):
         b = read("build.sh")
-        before_lab = b.split('if [[ "$VARIANT" == "lab" ]]; then')[0]
-        self.assertNotIn("Options=rw", before_lab)                       # only the lab branch makes anything writable
+        before_lab = b.split(ERASING)[0]
+        self.assertNotIn("Options=rw", before_lab)                       # only the lab/company branch makes anything writable
         self.assertEqual(b.count("> \"$ROOT/etc/systemd/system/run-nwstick.mount\""), 1)
         self.assertNotIn("run-nwstick", read("rootfs/etc/systemd/system/nw-engine.service"))
 
@@ -210,7 +254,14 @@ class RecipeTest(unittest.TestCase):
         pk = {l.split()[0] for l in read("packages.txt").splitlines() if l.strip() and not l.startswith("#")}
         for p in ("hdparm", "nvme-cli", "smartmontools", "mmc-utils", "sedutil", "chromium", "cage", "python3"):
             self.assertIn(p, pk)
-        self.assertNotIn("network-manager", pk)   # part 1 is fully offline
+        self.assertNotIn("network-manager", pk)   # the normal image is fully offline
+        company = {l.split()[0] for l in read("packages-company.txt").splitlines() if l.strip() and not l.startswith("#")}
+        for p in ("network-manager", "wpasupplicant", "systemd-timesyncd", "python3-cryptography", "firmware-iwlwifi"):
+            self.assertIn(p, company)
+
+    def test_company_image_talks_only_to_the_production_app(self):
+        out = subprocess.run([sys.executable, os.path.join(IMAGE, "servers.py")], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), {"servers": ["https://nexwipe.co", "https://www.nexwipe.co", "https://nexwipe.lovable.app"]})
 
     def test_build_runs_safety_checks(self):
         b = read("build.sh")

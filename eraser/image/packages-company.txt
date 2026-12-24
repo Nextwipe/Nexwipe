@@ -1,0 +1,13 @@
+# Extra packages of the company image only: network (list copied from agent-handoff/usb-image/packages.txt), the correct
+# time and the permit's signature check. Same format as packages.txt.
+network-manager 1.52.1-1
+wpasupplicant
+iproute2 6.15.0-1
+systemd-timesyncd
+python3-cryptography 43.0.0-3+deb13u1
+wireless-regdb 2026.05.30-1~deb13u1
+firmware-iwlwifi 20250410-2
+firmware-realtek 20250410-2
+firmware-atheros 20250410-2
+firmware-mediatek 20250410-2
+firmware-brcm80211 20250410-2

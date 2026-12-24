@@ -1,5 +1,6 @@
-"""Erase jobs for the laptop screen (lab stick only): every safety check before a wipe, progress, pause/cancel,
+"""Erase jobs for the laptop screen (lab and company sticks): every safety check before a wipe, progress, pause/cancel,
 progress files for resume and saved results. Design: docs/superpowers/specs/2026-12-01-eraser-m1-part3b-lab-erasing-design.md
+A lab stick erases only listed drives; a company stick (gate set) needs a valid permit and erases internal drives only.
 """
 import json
 import os
@@ -104,6 +105,26 @@ def real_recover(drive: dict, log: list) -> list:
     return firmware.recover(methods.kind_of(drive), drive["name"], firmware.run, log)
 
 
+def company_rule(drive: dict, standard: str):
+    """None when a company stick may use this method on this drive, else the plain reason. SATA: overwriting only and no
+    hidden areas, until a SATA laptop is tested (nothing here removes a hidden area, so data could be left behind)."""
+    kind = methods.kind_of(drive)
+    if drive.get("transport") not in ("nvme", "sata") or kind is None:
+        return "This stick erases internal NVMe and SATA drives only."
+    if not (drive.get("serial") or "").strip():
+        return "This drive reports no serial number, so it cannot be erased safely."
+    if kind == "nvme":
+        return None
+    if standard in methods.METHODS:
+        return "On SATA drives this stick can only overwrite; the drive's own erase commands are not released yet."
+    hpa, dco = ((drive.get(k) or {}).get("value") for k in ("hpa", "dco"))
+    if not hpa or not dco or "hidden_sectors" not in dco:
+        return "This drive's hidden areas could not be read, so data could be left behind. This stick cannot erase it."
+    if hpa.get("hpa") or dco["hidden_sectors"]:
+        return "This drive has a hidden area that this stick cannot remove, so data would be left behind."
+    return None
+
+
 def _safe_name(serial: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", serial)
 
@@ -112,9 +133,10 @@ class Jobs:
     def __init__(self, state_dir: str, lab_serials: set, by_id_dir: str = "/dev/disk/by-id", dev_dir: str = "/dev",
                  temperature=None, runner=wipe.run, allow_block_device: bool = True, sys_block: str = "/sys/block",
                  unlocker=None, heat_limit=None, fw_for=real_fw, recover=real_recover, root: str = "/",
-                 sleepwake=None, method_runner=methods.run_method, reporter=None):
+                 sleepwake=None, method_runner=methods.run_method, reporter=None, gate=None):
         # lab_serials: a set, or a function returning one (the stick re-reads its list, so a late stick is picked up)
-        self.state_dir, self._lab, self.heat_limit = state_dir, lab_serials, heat_limit
+        # gate (company stick): asked at every start, returns None or the reason there is no valid permit
+        self.state_dir, self._lab, self.heat_limit, self.gate = state_dir, lab_serials, heat_limit, gate
         self.by_id_dir, self.dev_dir, self.sys_block, self.unlocker = by_id_dir, dev_dir, sys_block, unlocker
         self.temperature, self.runner, self.allow_block_device = temperature, runner, allow_block_device
         self.lock, self.jobs, self.controls = threading.Lock(), {}, {}
@@ -138,7 +160,11 @@ class Jobs:
 
     @property
     def enabled(self) -> bool:
-        return bool(self.lab)
+        return self.gate is not None or bool(self.lab)
+
+    def busy(self) -> bool:
+        with self.lock:
+            return any(j["state"] != "done" for j in self.jobs.values())
 
     def _path(self, sub: str, name: str) -> str:
         return os.path.join(self.state_dir, sub, name)
@@ -147,13 +173,15 @@ class Jobs:
         """drives: the latest scan's drives, so the screen lists only methods each drive can run."""
         with self.lock:
             jobs = [dict(j) for j in self.jobs.values()]
-        lab = self.lab
-        return {"enabled": bool(lab), "lab_image": True, "lab_serials": sorted(lab), "default_standard": DEFAULT_STANDARD, "default_verify_pct": DEFAULT_VERIFY_PCT,
+        lab, company = self.lab, self.gate is not None
+        rule = company_rule if company else lambda d, k: None
+        return {"enabled": self.enabled, "lab_image": not company, "company": company, "lab_serials": sorted(lab),
+                "blocked": {d.get("id"): rule(d, DEFAULT_STANDARD) for d in drives or []} if company else {}, "default_standard": DEFAULT_STANDARD, "default_verify_pct": DEFAULT_VERIFY_PCT,
                 "standards": [{"key": k, "name": n, "steps": step_names(k), "resumable": k in RESUMABLE}
                               for k, (n, _) in STANDARDS.items()],
                 "methods": [{"key": k, "name": n, "steps": methods.step_names(k), "firmware": True}
                             for k, (n, _) in methods.METHODS.items()],
-                "available": {d.get("id"): {k: methods.available(k, d) for k in methods.METHODS} for d in drives or []},
+                "available": {d.get("id"): {k: methods.available(k, d) or rule(d, k) for k in methods.METHODS} for d in drives or []},
                 "steps_for": {d.get("id"): {k: methods.step_names(k, d) for k in methods.METHODS} for d in drives or []},
                 "jobs": jobs, "interrupted": self.interrupted()}
 
@@ -204,7 +232,11 @@ class Jobs:
         if not isinstance(verify_pct, (int, float)) or not 0 < verify_pct <= 100:
             raise Refused("Verification must be above 0% and at most 100%.")
         serial, name = (drive.get("serial") or "").strip(), drive.get("name") or ""
-        if not serial or serial not in self.lab:
+        if self.gate:
+            why = company_rule(drive, standard) or (None if dry_run else self.gate())
+            if why:
+                raise Refused(why)
+        elif not serial or serial not in self.lab:
             raise Refused("This drive is not on this lab stick's list of test drives.")
         if is_method:
             why = methods.available(standard, drive)

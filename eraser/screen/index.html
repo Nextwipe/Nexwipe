@@ -13,6 +13,15 @@
   <div class="ver" id="version"></div>
 </header>
 <p class="banner" id="banner" role="note">This stick cannot erase. It only shows what it finds.</p>
+<section class="stick" id="stick" aria-label="This stick" hidden>
+  <div class="stick-text">
+    <p id="stick-title" class="stick-title" role="status"></p>
+    <p id="stick-help"></p>
+    <p id="stick-more" class="stick-more"></p>
+  </div>
+  <p id="stick-code" class="stick-code" hidden></p>
+  <button id="wifi-btn" type="button">Wi-Fi…</button>
+</section>
 <main>
   <section id="machine" class="machine" aria-label="Laptop"></section>
   <section id="machine-warnings" aria-label="Laptop warnings"></section>
@@ -35,6 +44,26 @@
   <label><span>Type <b>ERASE</b> to confirm</span> <input id="typed" autocomplete="off" spellcheck="false"></label>
   <p id="confirm-error" class="bad" role="alert"></p>
   <div class="actions"><button id="no" type="button">No, go back</button><button id="yes" type="button" class="danger-btn" disabled>Yes, erase</button></div>
+</dialog>
+<dialog id="practice" aria-labelledby="practice-title">
+  <h2 id="practice-title">Practice — nothing is erased</h2>
+  <p id="practice-out" class="target" role="status"></p>
+  <div class="actions"><button id="practice-close" type="button">Close</button></div>
+</dialog>
+<dialog id="wifi" aria-labelledby="wifi-title">
+  <h2 id="wifi-title">Choose a Wi-Fi</h2>
+  <p class="steps">A network cable needs no setup. The password is kept in memory only and is gone after switching off.</p>
+  <form id="wifi-form">
+    <fieldset class="wifi-list"><legend>Networks found</legend><div id="wifi-list"></div></fieldset>
+    <button id="wifi-again" type="button">Search again</button>
+    <label for="ssid">Wi-Fi name</label>
+    <input id="ssid" required autocomplete="off" autocapitalize="none" spellcheck="false">
+    <label for="psk">Password (8 to 63 characters; empty for an open network)</label>
+    <input id="psk" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="wifi-error">
+    <button id="psk-show" type="button" aria-pressed="false">Show password</button>
+    <p id="wifi-error" class="bad" role="alert"></p>
+    <div class="actions"><button id="wifi-close" type="button">Close</button><button id="wifi-join" type="submit">Connect</button></div>
+  </form>
 </dialog>
 <dialog id="report" class="report" aria-labelledby="report-title">
   <div class="actions"><h2 id="report-title">Erasure report</h2><button id="report-back" type="button">Back</button></div>

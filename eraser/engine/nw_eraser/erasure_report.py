@@ -16,6 +16,7 @@ import uuid
 SCHEMA = "nexwipe-erasure-report/1"
 TIME_SOURCE = "laptop clock (UTC as Linux reads it; not checked against the internet)"
 LAB_STAMP = "TEST REPORT — lab stick, not for customers"
+COMPANY_STAMP = "Company record — not a certificate (unsigned)"
 IN_PROGRESS, INTERRUPTED, NOT_THIS_SESSION = ("In progress — not erased yet", "Interrupted — not erased",
                                               "Not erased in this session")
 LAPTOP_KEYS = ("manufacturer", "model", "serial", "bios_version", "cpu", "memory_kb")
@@ -280,7 +281,7 @@ def render_html(data: dict) -> str:
     return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             f"<title>NexWipe Eraser — Erasure report {_e(data.get('report_id'))}</title><style>{CSS}</style></head><body>"
             "<h1>NexWipe Eraser — Erasure report</h1>"
-            + (f'<div class="stamp">{_e(LAB_STAMP)}</div>' if data.get("lab") else "")
+            + f'<div class="stamp">{_e(LAB_STAMP if data.get("lab") else COMPANY_STAMP)}</div>'
             + _rows(head) + "<h2>Laptop</h2>" + _rows(laptop)
             + "<h2>Drives</h2>" + ("".join(_drive(d) for d in data.get("drives", [])) or "<p>No drives.</p>")
             + f'<p class="small">Signature: {_e(data.get("signature"))}. Uploaded to NexWipe: {_e(data.get("uploaded"))}.'

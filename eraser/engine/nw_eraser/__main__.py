@@ -2,21 +2,53 @@
 import json
 import os
 import sys
+import threading
+import time
 
 from . import report
 
 
+def _temperature(name):
+    from . import allowlist, ata
+    return ((ata.smart_extras(name, allowlist.run) or {}).get("value") or {}).get("temperature_c")
+
+
+def _company():
+    """Company stick (its image sets NW_MODE=company): (jobs, stick). No hidden-area removal and no sleep-wake: not tested
+    on a real SATA drive yet, so jobs.company_rule refuses those drives."""
+    from nw_erase import jobs
+    from nw_link.identity import usb_identity
+    from . import company
+    state = os.environ.get("NW_STATE", "/var/lib/nweraser")
+    root = os.environ.get("NW_ROOT", "/")
+    keys = company.load_keys(os.path.join(os.path.dirname(__file__), "permit_keys.json"))
+    stick = company.Stick(os.path.join(state, "link"), keys, lambda: usb_identity(root),
+                          company.asker(os.environ.get("NW_LINK_SOCKET", company.SOCKET)))
+    print(f"nw-eraser company stick: {len(keys)} permit key(s); results folder {state}: {jobs.writable(state)}", file=sys.stderr, flush=True)
+    return jobs.Jobs(state, set(), temperature=_temperature, heat_limit=jobs.nvme_pause_at, gate=stick.gate), stick
+
+
+def _notices(srv, jobs, stick):
+    """Keeps the app's "being erased" notice right, once a second, away from the wipe."""
+    tell = stick.notices(jobs.busy, lambda: (srv.scan.state.get("report") or {}).get("machine"))
+
+    def loop():
+        while True:
+            try:
+                tell()
+            except Exception as e:  # noqa: BLE001 - a notice must never matter to an erase
+                print(f"nw-eraser notice error: {e.__class__.__name__}", file=sys.stderr, flush=True)
+            time.sleep(1)
+    threading.Thread(target=loop, daemon=True).start()
+
+
 def _lab_jobs():
-    """Erase jobs only on a lab stick: the nw_erase package is copied onto lab images only (build.sh)."""
+    """Lab stick: the nw_erase package is copied onto lab and company images only (build.sh)."""
     try:
         from nw_erase import jobs
     except ImportError:
         return None
-    from . import allowlist, ata
-
-    def temperature(name):
-        return ((ata.smart_extras(name, allowlist.run) or {}).get("value") or {}).get("temperature_c")
-
+    from . import allowlist
     from nw_erase import unlock
     from .vendored import discovery
     sleep_wake = unlock.SleepWake()  # one sleep-wake per start-up, shared by all drives
@@ -34,11 +66,11 @@ def _lab_jobs():
     print(f"nw-eraser lab stick: {len(lab())} test drive(s) may be erased", file=sys.stderr, flush=True)
     state = os.environ.get("NW_STATE", "/var/lib/nweraser")
     print(f"nw-eraser lab stick: results folder {state}: {jobs.writable(state)}", file=sys.stderr, flush=True)
-    return jobs.Jobs(state, lab, temperature=temperature, unlocker=unlocker, heat_limit=jobs.nvme_pause_at,
+    return jobs.Jobs(state, lab, temperature=_temperature, unlocker=unlocker, heat_limit=jobs.nvme_pause_at,
                      sleepwake=sleep_wake)
 
 
-def _session(srv):
+def _session(srv, lab: bool):
     """The erasure report for this laptop (part 5): uses the screen's latest scan, never starts a new one."""
     from .erasure_report import Session
     try:
@@ -47,7 +79,7 @@ def _session(srv):
     except OSError:
         image = "unknown"
     return Session(os.environ.get("NW_STATE", "/var/lib/nweraser"), scan=lambda: srv.scan.state.get("report") or {},
-                   lab=True, image_release=image, visible_dir=os.environ.get("NW_REPORTS", "/run/nwstick/reports"))
+                   lab=lab, image_release=image, visible_dir=os.environ.get("NW_REPORTS", "/run/nwstick/reports"))
 
 
 def main(argv: list) -> int:
@@ -63,10 +95,12 @@ def main(argv: list) -> int:
     if cmd == "serve":
         from .server import make_server
         screen = os.environ.get("NW_SCREEN", os.path.join(os.path.dirname(__file__), "..", "..", "screen"))
-        jobs = _lab_jobs()
-        srv = make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088")), jobs=jobs)
+        jobs, stick = _company() if os.environ.get("NW_MODE") == "company" else (_lab_jobs(), None)
+        srv = make_server(screen, detect=detect, port=int(os.environ.get("NW_PORT", "8088")), jobs=jobs, stick=stick)
         if jobs:
-            jobs.reporter = srv.reporter = _session(srv)
+            jobs.reporter = srv.reporter = _session(srv, lab=stick is None)
+        if stick:
+            _notices(srv, jobs, stick)
         srv.serve_forever()
         return 0
     if cmd == "text":

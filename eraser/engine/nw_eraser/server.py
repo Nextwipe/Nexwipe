@@ -2,7 +2,7 @@
 Local web server for the laptop screen: serves the page and GET /api/drives on 127.0.0.1 only.
 
 Files come only from the screen folder, and requests naming any host other than this laptop are refused (stops
-look-alike-name tricks). Erasing exists only on a lab stick (jobs from nw_erase); otherwise every POST is refused.
+look-alike-name tricks). Erasing exists only on lab and company sticks (jobs from nw_erase); otherwise every POST is refused.
 POSTs must be JSON with the X-NexWipe header, which a plain web form cannot send; the drive is looked up in the
 latest scan by id, never taken as a path from the page.
 The scan runs in the background, so a slow or dying drive never freezes the screen.
@@ -53,7 +53,7 @@ class Scan:
             self.done.set()
 
 
-def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, jobs=None,
+def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, jobs=None, stick=None,
                 battery=lambda: report.battery(report.discovery.Sys())) -> ThreadingHTTPServer:
     screen_dir = os.path.realpath(screen_dir)
     scan = Scan(detect)
@@ -94,6 +94,8 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, job
             if url.path == "/api/battery":  # live: the scan's reading goes stale when the charger is plugged in
                 body = json.dumps(battery()).encode()
                 return self._send(200, body, "application/json", {"Cache-Control": "no-store"})
+            if stick and url.path in ("/api/link", "/api/wifi"):   # company stick: its state, and the Wi-Fi window
+                return self._json(200, stick.status() if url.path == "/api/link" else stick.wifi())
             if url.path == "/api/drives":
                 if url.query == "rescan=1":
                     scan.start()
@@ -136,6 +138,10 @@ def make_server(screen_dir: str, detect=report.detect_all, port: int = 8088, job
             if not isinstance(req, dict):
                 return self._json(400, {"error": "Bad request."})
             path = urlsplit(self.path).path
+            if stick and path == "/api/wifi":
+                if not isinstance(req.get("ssid"), str) or not isinstance(req.get("password", ""), str):
+                    return self._json(400, {"error": "Bad request."})
+                return self._json(200, stick.join(req["ssid"], req.get("password", "")))
             from nw_erase.jobs import Refused
             try:
                 if path == "/api/erase":

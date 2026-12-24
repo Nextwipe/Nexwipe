@@ -15,7 +15,10 @@
 #   sudo ./build.sh                     # production preview image
 #   sudo ND_VARIANT=vm-test ./build.sh  # QEMU test: engine messages also on the serial port
 #   sudo ND_VARIANT=lab ./build.sh      # LAB image: can erase, but only drives listed in lab-serials.txt
-#   sudo ROOTFS_READY=1 ./build.sh      # reuse build/rootfs (skip debootstrap/apt)
+#   sudo ND_VARIANT=company ./build.sh  # company image: can erase, but only with a valid permit from the NexWipe app
+#   sudo ND_VARIANT=company-test ND_TEST_KEYS=<public keys .json> ND_TEST_SERVER=http://10.0.2.2:8100 ./build.sh
+#                                       # CI only, never released: company image with a test key and a test server
+#   sudo ROOTFS_READY=1 ./build.sh      # reuse build/rootfs (skip debootstrap/apt); same variant only
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -27,6 +30,10 @@ MIRROR="https://snapshot.debian.org/archive/debian/${SNAPSHOT}/"
 SEC_MIRROR="https://snapshot.debian.org/archive/debian-security/${SNAPSHOT}/"
 VERSION="$(python3 -c "import sys; sys.path.insert(0,'$ENGINE_SRC'); import nw_eraser; print(nw_eraser.VERSION)")"
 VARIANT="${ND_VARIANT:-production}"
+case "$VARIANT" in production|vm-test|lab|company|company-test) ;; *) echo "unknown ND_VARIANT: $VARIANT" >&2; exit 1 ;; esac
+COMPANY=0; [[ "$VARIANT" == company* ]] && COMPANY=1
+ERASES=0; [[ "$VARIANT" == "lab" || $COMPANY == 1 ]] && ERASES=1
+PACKAGES=("$HERE/packages.txt"); [[ $COMPANY == 1 ]] && PACKAGES+=("$HERE/packages-company.txt")
 OUT="${ND_OUT:-$HERE/build}"
 ROOT="$OUT/rootfs"
 IMG="$OUT/nexwipe-eraser-preview-${VERSION}-${VARIANT}.img"
@@ -39,6 +46,9 @@ in_root() { chroot "$ROOT" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HO
 
 mkdir -p "$OUT"
 
+if [[ "${ROOTFS_READY:-0}" == "1" && "$(cat "$OUT/rootfs.variant" 2>/dev/null)" != "$VARIANT" ]]; then
+  echo "build/rootfs was made for another variant; build without ROOTFS_READY" >&2; exit 1
+fi
 if [[ "${ROOTFS_READY:-0}" != "1" ]]; then
   log "Bootstrapping Debian ${SUITE} from snapshot ${SNAPSHOT}"
   rm -rf "$ROOT"
@@ -50,12 +60,13 @@ SRC
   mount -t proc proc "$ROOT/proc" 2>/dev/null || true
   mount -t sysfs sys "$ROOT/sys" 2>/dev/null || true
   trap 'umount "$ROOT/proc" "$ROOT/sys" 2>/dev/null || true' EXIT
-  log "Installing packages (packages.txt)"
+  log "Installing packages (${PACKAGES[*]##*/})"
   in_root apt-get update
   # "pkg ver" -> pkg=ver ; bare "pkg" -> snapshot version
   # shellcheck disable=SC2046
-  in_root apt-get install -y --no-install-recommends $(grep -vE '^\s*(#|$)' "$HERE/packages.txt" | awk '{print ($2 ? $1"="$2 : $1)}')
+  in_root apt-get install -y --no-install-recommends $(grep -hvE '^\s*(#|$)' "${PACKAGES[@]}" | awk '{print ($2 ? $1"="$2 : $1)}')
   in_root apt-get clean
+  echo "$VARIANT" > "$OUT/rootfs.variant"
 fi
 
 log "Recording installed package versions"
@@ -76,23 +87,42 @@ cp -r "$SCREEN_SRC" "$ROOT/opt/nw-eraser/screen"
 find "$ROOT/opt/nw-eraser" -name '__pycache__' -prune -exec rm -rf {} +
 cp -r "$HERE/rootfs/." "$ROOT/"
 mkdir -p "$ROOT/etc/nw-eraser"
-# Lab-only files are removed first, so an image built after a lab image in the same rootfs never keeps them.
-rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt" "$ROOT/etc/systemd/system/nw-engine.service.d" "$ROOT/etc/systemd/system/run-nwstick.mount"
-if [[ "$VARIANT" == "lab" ]]; then
-  log "LAB image: adding the erase engine; it erases only drives in lab-serials.txt"
+# Lab and company files are removed first, so an image built again in the same rootfs never keeps old ones.
+rm -rf "$ROOT/etc/nw-eraser/lab-serials.txt" "$ROOT/etc/systemd/system/nw-engine.service.d" "$ROOT/etc/systemd/system/run-nwstick.mount" "$ROOT/etc/nw-eraser/servers.json"
+if [[ $ERASES == 1 ]]; then   # lab and company images
+  log "$VARIANT image: adding the erase engine"
   cp -r "$ENGINE_SRC/nw_erase" "$ROOT/opt/nw-eraser/"
   find "$ROOT/opt/nw-eraser" -name '__pycache__' -prune -exec rm -rf {} +
-  cp "$HERE/lab-serials.txt" "$ROOT/etc/nw-eraser/lab-serials.txt"
   # Progress files (resume) and results are kept on the stick's own NW-ERASER section, so it is mounted writable.
   sed -i 's/^Options=ro,noload,/Options=rw,/' "$ROOT/etc/systemd/system/var-lib-nweraser.mount"
   mkdir -p "$ROOT/etc/systemd/system/nw-engine.service.d"
-  # The stick's visible NEXWIPE section: nexwipe-lab-serials.txt (the owner adds test serials there) and, since part 5,
-  # the erasure reports. Writable, but the engine's sandbox may write only to reports/ (lab.conf); "flush" sends each
+  # The stick's visible NEXWIPE section: nexwipe-lab-serials.txt (lab: the owner adds test serials there), the company's
+  # setup file, and the erasure reports. Writable, but the engine's sandbox may write only to reports/ (erase.conf); "flush" sends each
   # report to the stick at once. Boot files are never opened for writing; the system runs from memory (toram).
-  printf '[Unit]\nDescription=NexWipe LAB stick NEXWIPE section (test-drive list; erasure reports)\nDefaultDependencies=no\n[Mount]\nWhat=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1\nWhere=/run/nwstick\nType=vfat\nOptions=rw,nosuid,nodev,noexec,noatime,nofail,flush,umask=0022,x-systemd.device-timeout=30s\n' \
+  printf '[Unit]\nDescription=NexWipe stick NEXWIPE section (test-drive list or setup file; erasure reports)\nDefaultDependencies=no\n[Mount]\nWhat=/dev/disk/by-partuuid/4e574552-0000-4000-8000-0000000000e1\nWhere=/run/nwstick\nType=vfat\nOptions=rw,nosuid,nodev,noexec,noatime,nofail,flush,umask=0022,x-systemd.device-timeout=30s\n' \
     > "$ROOT/etc/systemd/system/run-nwstick.mount"
-  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\nAfter=run-nwstick.mount\nWants=run-nwstick.mount\n[Service]\nReadWritePaths=-/var/lib/nweraser -/run/nwstick/reports\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
+  printf '[Unit]\nAfter=run-nwstick.mount\nWants=run-nwstick.mount\n[Service]\nReadWritePaths=-/var/lib/nweraser -/run/nwstick/reports\n' \
+    > "$ROOT/etc/systemd/system/nw-engine.service.d/erase.conf"
+fi
+if [[ "$VARIANT" == "lab" ]]; then
+  log "LAB image: it erases only drives in lab-serials.txt"
+  cp "$HERE/lab-serials.txt" "$ROOT/etc/nw-eraser/lab-serials.txt"
+  printf '[Unit]\nDescription=NexWipe Eraser engine - LAB image (erases only listed test drives)\n[Service]\n# sleep-wake (rtcwake) and the drive-size rescan write to /sys\nProtectKernelTunables=no\n' \
     > "$ROOT/etc/systemd/system/nw-engine.service.d/lab.conf"
+fi
+if [[ $COMPANY == 1 ]]; then
+  log "Company image: network service, permit check, production servers"
+  cp -r "$ENGINE_SRC/nw_link" "$ROOT/opt/nw-eraser/"
+  find "$ROOT/opt/nw-eraser" -name '__pycache__' -prune -exec rm -rf {} +
+  cp -r "$HERE/rootfs-company/." "$ROOT/"
+  python3 "$HERE/servers.py" > "$ROOT/etc/nw-eraser/servers.json"
+  if [[ "$VARIANT" == "company-test" ]]; then   # verify-image.sh refuses each of these in a company image
+    cp "${ND_TEST_KEYS:?public test keys}" "$ROOT/opt/nw-eraser/nw_eraser/permit_keys.json"
+    printf '{"test": true, "servers": ["%s"]}\n' "${ND_TEST_SERVER:?test server address}" > "$ROOT/etc/nw-eraser/servers.json"
+    cp "$HERE/../tests/vm/guest_check.py" "$ROOT/opt/nw-eraser/guest_check.py"
+    printf '[Unit]\nDescription=CI test only: the test computer drives this stick over a serial port\nAfter=nw-engine.service\n[Service]\nExecStart=/usr/bin/python3 /opt/nw-eraser/guest_check.py\nRestart=always\n[Install]\nWantedBy=multi-user.target\n' \
+      > "$ROOT/etc/systemd/system/nw-guest-check.service"
+  fi
 fi
 log "Start-up screen: NexWipe logo and spinner (Plymouth), rebuilt into the initrd"
 rm -rf "$ROOT/usr/share/plymouth/themes/nexwipe"; mkdir -p "$ROOT/usr/share/plymouth/themes/nexwipe"
@@ -115,6 +145,8 @@ in_root useradd --system --no-create-home --home-dir /nonexistent --shell /usr/s
   || in_root usermod -aG video,render,input nwscreen
 chmod 755 "$ROOT/usr/local/sbin/nw-diag"
 in_root systemctl enable nw-engine.service nw-screen.service var-lib-nweraser.mount nw-diag.service >/dev/null
+[[ $COMPANY == 1 ]] && in_root systemctl enable nw-link.service NetworkManager.service systemd-timesyncd.service >/dev/null
+[[ "$VARIANT" == "company-test" ]] && in_root systemctl enable nw-guest-check.service >/dev/null
 in_root systemctl mask getty@tty1.service serial-getty@ttyS0.service autovt@.service >/dev/null 2>&1 || true
 in_root passwd -l root >/dev/null
 rm -f "$ROOT/etc/machine-id"; : > "$ROOT/etc/machine-id"
@@ -138,17 +170,24 @@ cp "$ROOT/usr/lib/shim/shimx64.efi.signed" "$STAGE/EFI/BOOT/BOOTX64.EFI"
 cp "$ROOT/usr/lib/shim/mmx64.efi.signed" "$STAGE/EFI/BOOT/mmx64.efi"
 cp "$ROOT/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed" "$STAGE/EFI/BOOT/grubx64.efi"
 EXTRA=""
-[[ "$VARIANT" == "vm-test" ]] && EXTRA="console=ttyS0,115200 systemd.journald.forward_to_console=1"
+[[ "$VARIANT" == "vm-test" || "$VARIANT" == "company-test" ]] && EXTRA="console=ttyS0,115200 systemd.journald.forward_to_console=1"
 for d in EFI/BOOT EFI/debian boot/grub; do sed "s#@EXTRA@#${EXTRA}#" "$HERE/grub.cfg" > "$STAGE/$d/grub.cfg"; done
 cp "$HERE/splash/nexwipe-grub.png" "$STAGE/boot/grub/nexwipe.png"
 mkdir -p "$STAGE/.disk"; : > "$STAGE/.disk/nexwipe-eraser"   # grub.cfg finds the stick by this file
-if [[ "$VARIANT" == "lab" ]]; then INFO="LAB image: erases only drives listed in lab-serials.txt"; else INFO="detection only, no erasing"; fi
+case "$VARIANT" in
+  lab) INFO="LAB image: erases only drives listed in lab-serials.txt" ;;
+  company) INFO="company image: erases only with a permit from the NexWipe app" ;;
+  company-test) INFO="CI TEST image, never use it on a laptop" ;;
+  *) INFO="detection only, no erasing" ;;
+esac
 echo "NexWipe Eraser preview ${VERSION}-${VARIANT} (${INFO})" > "$STAGE/.disk/info"
 if [[ "$VARIANT" == "lab" ]]; then
   printf '%s\r\n' "# NexWipe LAB stick: serial numbers of DISPOSABLE test drives it may erase, one per line." \
     "# Lines starting with # are ignored. Empty list = this stick erases nothing." > "$STAGE/nexwipe-lab-serials.txt"
+fi
+if [[ $ERASES == 1 ]]; then
   mkdir -p "$STAGE/reports"
-  printf '%s\r\n' "Erasure reports from this NexWipe lab stick (one .html to read and one .json data file per laptop)." \
+  printf '%s\r\n' "Erasure reports from this NexWipe stick (one .html to read and one .json data file per laptop)." \
     "Copy them off before writing a new image onto the stick - that erases them." > "$STAGE/reports/README.txt"
 fi
 ( cd "$STAGE" && find . -type f ! -name SHA256SUMS ! -name nexwipe-lab-serials.txt -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS )

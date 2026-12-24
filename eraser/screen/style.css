@@ -65,3 +65,24 @@ dialog.report { max-width: none; width: 96vw; height: 92vh; display: none; flex-
 dialog.report[open] { display: flex; }
 dialog.report .actions { justify-content: space-between; align-items: center; }
 dialog.report iframe { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+
+/* company stick: status bar, Wi-Fi window */
+.stick { display: flex; align-items: center; gap: 20px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--muted); }
+.stick[hidden] { display: none; }
+.stick p { margin: 0; }
+.stick-text { flex: 1; min-width: 0; }
+.stick-title { font-size: 20px; font-weight: 700; }
+.stick-more { font-size: 13px; color: var(--muted-foreground); }
+.stick-code { font: 700 44px/1 "DejaVu Sans Mono", monospace; letter-spacing: .08em; }
+.stick.tone-ok { background: var(--success-soft); }
+.stick.tone-warn { background: var(--warning-soft); }
+.stick.tone-bad { background: var(--destructive-soft); }
+.wifi-list { border: 1px solid var(--border); border-radius: 6px; margin: 10px 0; padding: 6px 10px; }
+#wifi-list { display: grid; gap: 4px; max-height: 210px; overflow-y: auto; overscroll-behavior: contain; }
+#wifi-list button { text-align: left; }
+#wifi-list button:disabled { opacity: .6; cursor: not-allowed; }
+#wifi-list p { margin: 4px 0; }
+#wifi-form > label { margin: 10px 0 4px; }
+#wifi-form > button { margin-top: 6px; }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }

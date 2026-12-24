@@ -57,13 +57,16 @@ def _lab() -> bool:
     return importlib.util.find_spec("nw_erase") is not None
 
 
-def render(rep: dict, width: int = 80, lab: bool = None) -> str:
+def render(rep: dict, width: int = 80, lab: bool = None, company: dict = None) -> str:
     m = rep.get("machine") or {}
     lab = _lab() if lab is None else lab
     lines = [f"NexWipe Eraser {rep.get('version', '')} - {'LAB BUILD' if lab else 'preview, no erasing'}".strip(),
              "LAB stick: erases only its listed test drives, from the graphical screen only." if lab
              else "This stick cannot erase. It only shows what it finds.",
              " ".join(x for x in (m.get("manufacturer"), m.get("model")) if x) or "Laptop model not reported", ""]
+    if company:   # a company stick: its state instead of the lab or preview lines
+        lines[:2] = [f"NexWipe Eraser {rep.get('version', '')}".strip(), *_wrap("", company.get("title", ""), width),
+                     *_wrap("", company.get("help", ""), width), "Erasing is started from the graphical screen only."]
     for x in rep.get("machine_warnings", []):
         lines += _wrap(f"[{TAG[x['level']]}] ", x["text"], width)
     drives = rep.get("drives", [])
@@ -81,13 +84,22 @@ def render(rep: dict, width: int = 80, lab: bool = None) -> str:
     return CONTROL.sub("", "\n".join(lines))
 
 
-def render_state(state: dict, width: int = 80) -> str:
+def render_state(state: dict, width: int = 80, company: dict = None) -> str:
     if state.get("state") == "ready":
-        return render(state["report"], width)
+        return render(state["report"], width, company=company)
     if state.get("state") == "error":
         return "NexWipe Eraser - preview, no erasing\n\nThe drive scan stopped with an error:\n" + "\n".join(
             textwrap.wrap(CONTROL.sub("", state.get("reason", "unknown")), width))
     return "NexWipe Eraser - preview, no erasing\n\nScanning drives..."
+
+
+def _company(url: str):
+    """The company stick's state for the first lines; None on every other stick (404)."""
+    try:
+        with urllib.request.urlopen(url.replace("/api/drives", "/api/link"), timeout=5) as r:
+            return json.loads(r.read())
+    except (OSError, ValueError):
+        return None
 
 
 def loop(url: str = "http://127.0.0.1:8088/api/drives", every: int = 10) -> None:
@@ -95,7 +107,8 @@ def loop(url: str = "http://127.0.0.1:8088/api/drives", every: int = 10) -> None
     while True:
         try:
             with urllib.request.urlopen(url, timeout=5) as r:
-                text = render_state(json.loads(r.read()))
+                state = json.loads(r.read())
+            text = render_state(state, company=_company(url))
         except OSError as e:
             text = f"NexWipe Eraser - preview, no erasing\n\nWaiting for the drive scanner to start ({e.__class__.__name__})..."
         print("\033[H\033[2J" + text, flush=True)
