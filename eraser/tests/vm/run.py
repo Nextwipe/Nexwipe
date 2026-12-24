@@ -281,7 +281,8 @@ def test(image, keys, evidence):
     def offline():
         with Laptop("2-offline", copies["offline"], evidence, network=False) as pc:
             assert pc.state("ready")["network"] is None
-            own = pc.get("/api/erase")["available"][pc.drives()["CINVME0001"]["id"]]["nist_purge"] is None
+            drive = pc.drives()["CINVME0001"]["id"]   # first: the options are empty until the scan is done
+            own = pc.get("/api/erase")["available"][drive]["nist_purge"] is None
             print(f"[2-offline] the virtual drive has its own erase command: {own}", flush=True)
             pc.erase("nist_purge" if own else "hmg_is5_lower")
             pc.qmp("device_del", id="usbstick")
