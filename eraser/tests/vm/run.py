@@ -160,7 +160,7 @@ class Laptop:
                     out = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(out, dict) and out.get("id") == q["id"]:
+                if isinstance(out, dict) and out.get("id") == q["id"] and "status" in out:   # without it: the line's own echo
                     return out["status"], out["out"]
         return 0, "no answer"
 
