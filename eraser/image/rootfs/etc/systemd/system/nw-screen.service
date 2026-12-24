@@ -26,7 +26,8 @@ Environment=XDG_SESSION_TYPE=wayland
 # nwscreen has no home; Chromium crashes without a writable one (seen on the Dell Inspiron 3585).
 Environment=HOME=/tmp/nw-chromium
 ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
-ExecStart=/usr/bin/cage -- /usr/bin/chromium --ozone-platform=wayland --kiosk --incognito --no-first-run --noerrdialogs --disable-translate --disable-features=Translate --password-store=basic --user-data-dir=/tmp/nw-chromium http://127.0.0.1:8088/
+# The browser may reach only this laptop: no name lookups, no background contact with Google.
+ExecStart=/usr/bin/cage -- /usr/bin/chromium --ozone-platform=wayland --kiosk --incognito --no-first-run --noerrdialogs --disable-translate --disable-features=Translate --password-store=basic --no-proxy-server --disable-background-networking --disable-component-update --disable-sync "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" --user-data-dir=/tmp/nw-chromium http://127.0.0.1:8088/
 Restart=on-failure
 RestartSec=2
 

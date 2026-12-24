@@ -304,6 +304,10 @@ def test(image, keys, evidence):
                   pool.submit(refused, "5-after-31-days", "ended", "expired", "permit has ended", network=False, clock=now + 31 * DAY),
                   pool.submit(refused, "6-wrong-clock", "clock", "clock", "clock is wrong", network=False, clock=now - 3 * DAY)]:
             r.result()
+    for name in os.listdir(evidence):
+        if name.endswith("-console.log"):
+            with open(os.path.join(evidence, name), errors="replace") as f:
+                assert "google_apis" not in f.read(), f"{name}: the screen's browser contacted Google"
     print("company stick: all checks passed", flush=True)
 
 

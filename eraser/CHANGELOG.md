@@ -9,7 +9,7 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-24
-- **Company stick, erasing (step 1.7):** a company stick now erases only with a valid permit: signed by NexWipe, made for that USB stick, not ended, laptop clock right, stick plugged in. It is checked again at every start; a running wipe always finishes. The laptop screen shows the stick's state and what to do next, has a Wi-Fi window and a practice button that erases nothing. SATA drives with a hidden area, or one that cannot be read, are refused. First company image, tested only in virtual laptops on GitHub; not released.
+- **Company stick, erasing (step 1.7):** a company stick now erases only with a valid permit: signed by NexWipe, made for that USB stick, not ended, laptop clock right, stick plugged in. It is checked again at every start; a running wipe always finishes. The laptop screen shows the stick's state and what to do next, has a Wi-Fi window and a practice button that erases nothing. SATA drives with a hidden area, or one that cannot be read, are refused. The screen's browser cannot contact anyone on the internet. First company image, tested only in virtual laptops on GitHub; not released.
 
 ## 2026-12-23
 - **Company sticks, the stick's side (step 1.6):** the stick can now go online by cable or Wi-Fi, register itself, wait for approval, receive and keep its permit, and tell the app when a wipe starts and ends. A copied stick starts again as a new, unapproved one; a blocked stick deletes its permit; a bad network changes nothing. Tested as a program against the test app; not in a stick image yet.

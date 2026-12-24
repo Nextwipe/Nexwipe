@@ -230,6 +230,13 @@ class RecipeTest(unittest.TestCase):
         u = read("rootfs/etc/systemd/system/nw-screen.service")
         self.assertIn("Environment=HOME=/tmp/nw-chromium", u)
 
+    def test_browser_only_reaches_this_laptop(self):
+        # a company stick is online: without these Chromium contacted Google by itself (seen on CI, 2026-12-24)
+        line = next(l for l in read("rootfs/etc/systemd/system/nw-screen.service").splitlines() if l.startswith("ExecStart="))
+        for flag in ('"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"', "--no-proxy-server", "--disable-background-networking",
+                     "--disable-component-update", "--disable-sync"):
+            self.assertIn(flag, line)
+
     def test_text_screen_never_gives_up(self):
         # each graphical retry hangs up tty1; the text screen must keep coming back afterwards
         self.assertIn("StartLimitIntervalSec=0", read("rootfs/etc/systemd/system/nw-text.service"))
