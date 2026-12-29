@@ -64,6 +64,26 @@ class CompanyJobs(Lab):
             self.refused({**SATA, part: UNREADABLE}, "could not be read")
             self.refused({k: v for k, v in SATA.items() if k != part}, "could not be read")
 
+    def test_nvme_with_known_hidden_sections_is_never_erased(self):
+        """An overwrite only reaches the visible section, so "Erased" would be false."""
+        ns = {"attached": [1], "attached_without_block_device": [], "allocated": [1], "detached": []}
+        for change in ({"namespaces": {"value": {**ns, "detached": [2]}}}, {"areas": {"value": {"unallocated_bytes": 1}}},
+                       {"namespaces": {"value": {**ns, "attached_without_block_device": [2]}}}):
+            for standard in ("hmg_is5_lower", "nist_clear", "nist_purge"):
+                with self.subTest(change=change, standard=standard):
+                    self.refused({**NVME, **change}, "hidden sections", standard=standard)
+
+    def test_nvme_that_does_not_list_its_sections_says_so_in_the_result(self):
+        clean = {"areas": {"value": {"unallocated_bytes": 0}},
+                 "namespaces": {"value": {"attached": [1], "attached_without_block_device": [], "allocated": [1], "detached": []}}}
+        for change, expected in (({}, True), (clean, False),
+                                 ({**clean, "namespaces": {"value": {**clean["namespaces"]["value"], "detached": UNREADABLE}}}, True)):
+            with self.subTest(change=change):
+                jobs = self.company(unlocker=lambda *a, **k: ["other note"])
+                notes = self.wait_done(jobs, self.begin(jobs, {**NVME, **change})["id"])["result"]["notes"]
+                self.assertEqual(any("did not say whether it has hidden sections" in n for n in notes), expected, notes)
+                self.assertIn("other note", notes)
+
     def test_other_kinds_of_drive_refused(self):
         for transport, interface in (("usb", "sata_ssd"), ("usb", "other"), ("mmc", "other"), ("scsi", "other"), (None, None)):
             with self.subTest(transport=transport):

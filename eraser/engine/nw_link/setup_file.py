@@ -29,14 +29,13 @@ def wifi_problem(ssid, password) -> str | None:
 
 def load(folder: str) -> dict | None:
     """The checked setup file, None if there is none. Raises ValueError with a message for the laptop screen."""
-    path = os.path.join(folder, NAME)
-    if not os.path.isfile(path):   # browsers save a second download as "nexwipe-eraser-setup (1).json"
-        found = glob.glob(os.path.join(glob.escape(folder), "nexwipe-eraser-setup*.json"))
-        if len(found) > 1:
-            raise ValueError("The stick has more than one setup file. Keep only the newest one.")
-        if not found:
-            return None
-        path = found[0]
+    # browsers save a second download as "nexwipe-eraser-setup (1).json"; which one is newer is never guessed
+    found = glob.glob(os.path.join(glob.escape(folder), "nexwipe-eraser-setup*.json"))
+    if len(found) > 1:
+        raise ValueError("The stick has more than one setup file. Keep only the newest one.")
+    if not found:
+        return None
+    path = found[0]
     try:
         with open(path, encoding="utf-8-sig") as f:
             raw = json.loads(f.read(65536))

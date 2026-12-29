@@ -49,3 +49,10 @@ it("claims nothing we do not have", () => {
   expect(guide.NOT_YET).toMatch(/not released/);
   expect(guide.NOT_YET).toMatch(/reports are not in the app/i);
 });
+
+it("warns about what is lost: reports on a rewritten stick, the approval after a new setup file", () => {
+  expect(JSON.stringify(guide.MAKE_STICK)).toMatch(/copy its reports folder/i);
+  expect(JSON.stringify(guide.LOST_STICK)).toMatch(/copy its reports folder/i);
+  expect(guide.NEW_SETUP_FILE).toMatch(/approve it again/i);
+  expect(JSON.stringify(guide)).not.toContain("“Finished”");
+});

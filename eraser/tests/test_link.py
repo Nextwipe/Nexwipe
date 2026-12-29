@@ -181,6 +181,41 @@ class RegisterTest(LinkCase):
         self.assertIsNone(self.state("permit"))
         self.assertEqual(self.srv.bodies("eraser/enroll")[0]["stick_id"], self.srv.bodies("eraser/enroll")[1]["stick_id"])
 
+    def test_new_setup_file_keeps_the_permit_until_nexwipe_accepts_it(self):
+        """A new Wi-Fi password also means a new setup file; offline that must not stop an approved stick."""
+        self.approved()
+        kept = [self.state(n) for n in ("credential", "permit")]
+        self.setup(stick_key="nwesk_" + "b" * 64)
+        self.srv.answer["health"] = (500, b"")
+        self.link().step()
+        self.assertEqual([self.state(n) for n in ("credential", "permit")], kept)
+        self.srv.answer = {"eraser/enroll": (401, {"error": {"code": "setup_cancelled", "message": "Cancelled"}})}
+        link = self.link()
+        for _ in range(3):
+            link.step()
+        self.assertEqual(link.status()["state"], "approved")   # the old approval still counts
+        self.assertEqual([self.state(n) for n in ("credential", "permit")], kept)
+        self.assertEqual(len(self.srv.bodies("eraser/enroll")), 2)   # the refused key is not tried again and again
+        self.srv.answer, self.srv.status = {}, "waiting"
+        link = self.link()
+        link.step()
+        self.assertEqual((link.status()["state"], self.state("permit")), ("waiting", None))
+
+    def test_one_failed_read_does_not_lose_the_approval(self):
+        link = self.approved()
+        kept = [self.state(n) for n in ("identity.json", "credential", "permit")]
+        for name in ("identity.json", "credential"):
+            with self.subTest(name=name):
+                os.rename(self.path("state", name), self.path("kept"))
+                os.mkdir(self.path("state", name))   # reading it now fails with an I/O error, not "missing"
+                link.step()
+                self.assertEqual(link.status()["state"], "stick_problem")
+                os.rmdir(self.path("state", name))
+                os.rename(self.path("kept"), self.path("state", name))
+        link.step()
+        self.assertEqual(link.status()["state"], "approved")
+        self.assertEqual([self.state(n) for n in ("identity.json", "credential", "permit")], kept)
+
     def test_works_on_without_the_setup_file_once_registered(self):
         self.approved()
         os.remove(self.path("stick", "nexwipe-eraser-setup.json"))
@@ -502,6 +537,12 @@ class SetupFileTest(LinkCase):
         self.assertEqual(setup_file.load(self.path("stick"))["company"], "C")
         self.setup("nexwipe-eraser-setup (2).json")
         with self.assertRaisesRegex(ValueError, "more than one"):
+            setup_file.load(self.path("stick"))
+
+    def test_two_setup_files_are_never_guessed(self):
+        self.setup(name="nexwipe-eraser-setup.json")
+        self.setup(name="nexwipe-eraser-setup (1).json", stick_key="nwesk_" + "b" * 64)
+        with self.assertRaisesRegex(ValueError, "more than one setup file"):
             setup_file.load(self.path("stick"))
 
     def test_bad_files(self):

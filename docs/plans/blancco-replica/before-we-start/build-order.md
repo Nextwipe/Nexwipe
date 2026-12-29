@@ -164,7 +164,7 @@ reports appear in the app, and `docs/STATUS.md` is updated.
 ### Milestone 2 broken into parts (owner approved 2026-12-23)
 | Part | What | Database change |
 |---|---|---|
-| 1 | Company stick: "NexWipe Eraser" section, basic Prepare stick page, networking on the stick, registration, owner/admin approval (two-step sign-in) before it may erase | Yes |
+| 1 (built 2026-12-29, not released) | Company stick: "NexWipe Eraser" section, basic Prepare stick page, networking on the stick, registration, owner/admin approval (two-step sign-in) before it may erase | Yes |
 | 2 | Reports in the app: signing, upload with retry (kept on the stick when offline), report library, "Check a report" page, Fetch Certificate, company/customer/technician | Yes |
 | 3 | Drive can't be erased: the drive goes to scrap (owner's answer, 2026-12-23) | Yes |
 | 4 | Stick settings: manual/semi-automatic/automatic, allowed standards, locked settings, custom fields, save to another stick, restart/shutdown | Probably not |

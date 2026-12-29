@@ -52,8 +52,8 @@ class Store:
         try:
             with open(os.path.join(self.folder, name), encoding="utf-8") as f:
                 return f.read(65536)
-        except (OSError, ValueError):
-            return None
+        except (FileNotFoundError, ValueError):
+            return None   # missing or damaged; any other failure is raised, so one bad read never costs the approval
 
     def write(self, name: str, text: str) -> None:
         os.makedirs(self.folder, mode=0o700, exist_ok=True)

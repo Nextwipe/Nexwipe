@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const rpc = vi.fn();
 const refetch = vi.fn();
@@ -156,4 +156,26 @@ it("says the image is not released until one is promoted, then offers the downlo
   render(<PrepareEraserStick />);
   expect(screen.queryByText(/not released yet/i)).toBeNull();
   expect(screen.getByText(/no connection/)).toBeTruthy();
+});
+
+it("stops saying Erasing when the stick goes silent, also when no new data arrives", () => {
+  vi.useFakeTimers();
+  try {
+    const at = new Date().toISOString();
+    stations = [
+      {
+        ...station("a", "approved"),
+        last_seen_at: at,
+        erasing_since: at,
+        erasing_laptop: { manufacturer: "Dell", model: "Example" },
+      },
+    ];
+    render(<EraserSticks />);
+    expect(screen.getByText(/^Erasing — Dell Example/)).toBeTruthy();
+    act(() => vi.advanceTimersByTime(4 * 60_000));
+    expect(screen.queryByText(/^Erasing —/)).toBeNull();
+    expect(screen.getByText(/^Was erasing, last seen/)).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });

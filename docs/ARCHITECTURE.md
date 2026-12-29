@@ -71,6 +71,13 @@ Integrity rules enforced in the database:
 - Changes only via `chromebook_*` RPCs; browser has SELECT only. Reset authorization and release need owner/admin (AAL2). Integration-confirmed deprovisioning and API-reported values are refused for app users.
 - Google Admin integration: design only (`docs/chromebook/GOOGLE_ADMIN_INTEGRATION.md`); no tokens stored.
 
+## NexWipe Eraser schema (migration 0030)
+
+`eraser_org_access` (per-company switch, off by default), `eraser_stick_keys` (setup files), `eraser_stations` (one row per stick;
+waiting → approved → blocked, or replaced), `eraser_station_events` (append-only), and service-only `eraser_station_credentials`,
+`eraser_request_nonces`, `eraser_enroll_failures`. App users only read; changes go through RPCs that require an AAL2
+owner/administrator. The station API uses service-role `eraser_enroll`, `eraser_authenticate` and `eraser_checkin`.
+
 ## Planned schema (Phases 3–4)
 
 | Table | Purpose |

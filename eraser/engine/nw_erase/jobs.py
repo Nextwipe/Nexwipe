@@ -105,16 +105,30 @@ def real_recover(drive: dict, log: list) -> list:
     return firmware.recover(methods.kind_of(drive), drive["name"], firmware.run, log)
 
 
+SECTIONS_UNKNOWN = ("This drive did not say whether it has hidden sections (NVMe namespaces). The part the laptop can see was treated; "
+                    "a hidden section, which is rare, would not have been.")
+
+
+def nvme_hidden(drive: dict):
+    """Data outside the visible NVMe section: True = known to be possible, False = none, None = the drive did not say."""
+    areas, ns = ((drive.get(k) or {}).get("value") for k in ("areas", "namespaces"))
+    detached = (ns or {}).get("detached")
+    if (areas or {}).get("unallocated_bytes") or (ns or {}).get("attached_without_block_device") or (detached and isinstance(detached, list)):
+        return True
+    return False if areas and isinstance(detached, list) else None
+
+
 def company_rule(drive: dict, standard: str):
-    """None when a company stick may use this method on this drive, else the plain reason. SATA: overwriting only and no
-    hidden areas, until a SATA laptop is tested (nothing here removes a hidden area, so data could be left behind)."""
+    """None when a company stick may use this method on this drive, else the plain reason. NVMe: refused when the drive is
+    known to have hidden sections (not when it does not say: the tested Dell never does; the result then carries a note).
+    SATA: overwriting only and no hidden areas, until a SATA laptop is tested (nothing here removes a hidden area, so data could be left behind)."""
     kind = methods.kind_of(drive)
     if drive.get("transport") not in ("nvme", "sata") or kind is None:
         return "This stick erases internal NVMe and SATA drives only."
     if not (drive.get("serial") or "").strip():
         return "This drive reports no serial number, so it cannot be erased safely."
     if kind == "nvme":
-        return None
+        return "This drive has hidden sections that this stick cannot erase, so data would be left behind." if nvme_hidden(drive) else None
     if standard in methods.METHODS:
         return "On SATA drives this stick can only overwrite; the drive's own erase commands are not released yet."
     hpa, dco = ((drive.get(k) or {}).get("value") for k in ("hpa", "dco"))
@@ -285,6 +299,8 @@ class Jobs:
             job.update(step=i, done_bytes=done, total_bytes=total or job["total_bytes"])
 
         unlock_notes, unlock_log = [], wipe.StepLog()
+        if self.gate and methods.kind_of(drive) == "nvme" and nvme_hidden(drive) is None:
+            unlock_notes.append(SECTIONS_UNKNOWN)
         note = self._report("drive_started", dict(job))
         if note:
             unlock_notes.append(note)
@@ -311,9 +327,9 @@ class Jobs:
             try:
                 with self.lock:  # never put the laptop to sleep while another drive is being written
                     others = any(j["state"] in ("running", "paused") and j["id"] != job_id for j in self.jobs.values())
-                unlock_notes = self.unlocker(job["name"], transport, unlock_log.append, may_sleep=not others)
+                unlock_notes += self.unlocker(job["name"], transport, unlock_log.append, may_sleep=not others)
             except Exception as e:  # noqa: BLE001 - optional step: report and carry on with the wipe
-                unlock_notes = [f"Hidden-area check failed (optional step): {e}"[:300]]
+                unlock_notes += [f"Hidden-area check failed (optional step): {e}"[:300]]
             job.pop("state_text", None)
         limit = self.heat_limit(job["name"]) if self.heat_limit else None
         heat = None if not self.temperature else wipe.Heat(lambda: self.temperature(job["name"]), **(

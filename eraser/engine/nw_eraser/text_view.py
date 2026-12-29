@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import textwrap
 import time
@@ -64,6 +65,8 @@ def render(rep: dict, width: int = 80, lab: bool = None, company: dict = None) -
              "LAB stick: erases only its listed test drives, from the graphical screen only." if lab
              else "This stick cannot erase. It only shows what it finds.",
              " ".join(x for x in (m.get("manufacturer"), m.get("model")) if x) or "Laptop model not reported", ""]
+    if company is None and os.environ.get("NW_MODE") == "company":   # its state could not be asked: never call it a lab stick
+        company = {"title": "Starting", "help": "The state of this stick is not known yet."}
     if company:   # a company stick: its state instead of the lab or preview lines
         lines[:2] = [f"NexWipe Eraser {rep.get('version', '')}".strip(), *_wrap("", company.get("title", ""), width),
                      *_wrap("", company.get("help", ""), width), "Erasing is started from the graphical screen only."]

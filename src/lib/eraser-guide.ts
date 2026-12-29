@@ -25,7 +25,7 @@ export const SAFETY_RULES = [
   },
   {
     rule: "Only “Erased” means erased.",
-    why: "“Not erased”, “Finished” or a black screen do not count. Treat that laptop as if all its data is still there.",
+    why: "“Not erased”, “Stopped erasing” in the app or a black screen do not count. Treat that laptop as if all its data is still there.",
   },
 ];
 
@@ -40,7 +40,7 @@ export const BUTTONS = {
 };
 
 export const MAKE_STICK = [
-  "Take a spare USB stick of 4 GB or more. Everything on it will be deleted.",
+  "Take a spare USB stick of 4 GB or more. Everything on it will be deleted. If it was a NexWipe stick before, first copy its reports folder to your computer: today the reports are only on the stick.",
   "In the NexWipe app, open Prepare stick and download the eraser image.",
   "Open balenaEtcher (a free program). Choose Flash from file and pick the image. Choose the USB stick. Check its name and size, then click Flash.",
   "On the Prepare stick page, make a setup file. Give it a name you will recognise, for example “Warehouse 1”. Add your guest Wi-Fi if you have no network cable.",
@@ -58,8 +58,11 @@ export const APPROVE_STICK = [
 export const LOST_STICK = [
   "Open Sticks, tick the lost stick and click Block. Do it at once.",
   "The stick stops at its next contact with NexWipe. If it never goes online, it can still erase until its permit ends, at most 30 days.",
-  "A blocked stick cannot be unblocked. To use it again, write the image again and approve it again.",
+  "A blocked stick cannot be unblocked. To use it again, copy its reports folder to your computer, write the image again and approve it again.",
 ];
+
+export const NEW_SETUP_FILE =
+  "A new setup file, for example after a new Wi-Fi password: delete the old file on the stick, copy the new one, start a laptop with internet and approve it again. Until then the stick keeps its old approval.";
 
 export const THIRTY_DAYS =
   "An approved stick may erase for 30 days without internet. Every day it goes online gives it 30 new days. So connect each stick at least once a week and it never runs out.";
@@ -188,6 +191,10 @@ export const DRIVE_MESSAGES: { says: string; shown?: string; todo: string }[] = 
     todo: "This stick cannot erase this drive. Set the laptop aside.",
   },
   {
+    says: "This drive has hidden sections that this stick cannot erase",
+    todo: "This stick cannot erase this drive. Set the laptop aside.",
+  },
+  {
     says: "On SATA drives this stick can only overwrite",
     todo: "Choose another erasure standard from the list.",
   },
@@ -211,7 +218,7 @@ export const DRIVE_MESSAGES: { says: string; shown?: string; todo: string }[] = 
 ];
 
 export const CANNOT_ERASE =
-  "A drive that cannot be erased never leaves as erased. Put a “NOT ERASED” label on the laptop, keep it apart from the finished ones, and tell your admin. The drive goes to scrap.";
+  "A drive that cannot be erased never leaves as erased. Put a “NOT ERASED” label on the laptop, keep it apart from the finished ones, and tell your admin. The drive is set aside for scrap.";
 
 export const SESSION = [
   { minutes: 5, what: "Read the five safety rules aloud. Ask everyone to repeat rule 5." },
@@ -241,7 +248,7 @@ export const QUIZ = [
     a: "“Erased”, in green on the laptop screen.",
   },
   {
-    q: "The app says “Finished” for a stick. Is the drive erased?",
+    q: "The app says “Stopped erasing” for a stick. Is the drive erased?",
     a: "You don’t know yet. Read the result on the laptop or in the report on the stick.",
   },
   {
@@ -276,8 +283,8 @@ export const CARDS = [
       "Connect every stick to the internet at least once a week.",
       "Lost stick: Sticks → tick → Block. At once.",
       "Use a guest Wi-Fi in the setup file: its password can be read on the stick.",
-      "“Finished” in the app is not a result. Read the report on the stick.",
-      "Drive that cannot be erased: keep it apart. It goes to scrap.",
+      "“Stopped erasing” in the app is not a result. Read the report on the stick.",
+      "Drive that cannot be erased: keep it apart, set aside for scrap.",
     ],
   },
   {

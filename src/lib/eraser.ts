@@ -75,7 +75,8 @@ export function stationLine(s: EraserStation, now: Date) {
   const meta = STATUS[s.status as keyof typeof STATUS] ?? { status: s.status, tone: "neutral" };
   let activity: string | null = null;
   if (s.erase_ended_at)
-    activity = `Finished ${clock(s.erase_ended_at, now)} — see the report on the stick`;
+    // The stick only knows that no wipe runs now; after a power cut that is not the same as finished.
+    activity = `Stopped erasing, reported ${clock(s.erase_ended_at, now)} — read the result in the report on the stick`;
   else if (s.erasing_since && now.getTime() - Date.parse(s.last_seen_at) > SILENT_MS)
     activity = `Was erasing, last seen ${clock(s.last_seen_at, now)}`;
   else if (s.erasing_since)

@@ -2,6 +2,7 @@
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "engine"))
 from nw_eraser import text_view  # noqa: E402
@@ -67,6 +68,13 @@ class TextViewTest(unittest.TestCase):
 
 
 class LabText(unittest.TestCase):
+    def test_company_stick_is_never_called_a_lab_stick(self):
+        with mock.patch.dict(os.environ, {"NW_MODE": "company"}), mock.patch.object(text_view, "_lab", lambda: True):
+            t = text_view.render(REPORT)   # the stick's state could not be asked
+        self.assertNotIn("LAB", t)
+        self.assertNotIn("test drives", t)
+        self.assertNotIn("cannot erase", t)
+
     def test_lab_stick_never_claims_it_cannot_erase(self):
         t = text_view.render(REPORT, lab=True)
         self.assertIn("LAB BUILD", t)

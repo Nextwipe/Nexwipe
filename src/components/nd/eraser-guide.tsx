@@ -78,6 +78,8 @@ export function EraserGuide() {
         <Picture name="waiting" />
         <H3>What the 30 days mean</H3>
         <p>{g.THIRTY_DAYS}</p>
+        <H3>The setup file changes</H3>
+        <p>{g.NEW_SETUP_FILE}</p>
         <H3>A stick is lost or stolen</H3>
         <Steps items={g.LOST_STICK} />
       </Part>

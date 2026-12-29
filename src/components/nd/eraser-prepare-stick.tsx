@@ -79,7 +79,8 @@ function Steps() {
       <Step n={3} title="Copy the setup file onto the stick">
         <p>
           Copy <b>{SETUP_FILE_NAME}</b> to the drive named <b>NEXWIPE</b>. The same file works for
-          many sticks.
+          many sticks. Keep only one setup file on a stick. An approved stick that gets a new setup
+          file must be approved again.
         </p>
       </Step>
       <Step n={4} title="Start a laptop from the stick and approve it">

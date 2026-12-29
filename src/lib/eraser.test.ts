@@ -72,13 +72,13 @@ describe("stationLine", () => {
     expect(stationLine(erasing, at(11, 34)).activity).toBe("Was erasing, last seen 11:30");
   });
 
-  it("points to the report when finished and never says Erased", () => {
+  it("never calls a stopped wipe finished: it can also be a power cut", () => {
     const done = { ...erasing, erase_ended_at: at(11, 30).toISOString() };
     expect(stationLine(done, at(11, 40)).activity).toBe(
-      "Finished 11:30 — see the report on the stick",
+      "Stopped erasing, reported 11:30 — read the result in the report on the stick",
     );
     expect(stationLine(done, at(9, 0, 24)).activity).toBe(
-      "Finished 23 Dec, 11:30 — see the report on the stick",
+      "Stopped erasing, reported 23 Dec, 11:30 — read the result in the report on the stick",
     );
   });
 

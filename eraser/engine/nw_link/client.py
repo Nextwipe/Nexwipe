@@ -203,9 +203,9 @@ class Link:
         key_id = hashlib.sha256(setup["stick_key"].encode()).hexdigest()[:16] if setup else None
         if setup:
             self.company = setup["company"]
-        if present and self.credential and key_id and self.identity.get("key") != key_id:   # another setup file: start again
-            self._keep("permit", None, present)
-            self._keep("credential", None, present)
+        # Another setup file: register again. The old approval counts until NexWipe has accepted the new file.
+        again = bool(present and self.credential and key_id and self.identity.get("key") != key_id
+                     and not (self._refused[0] == key_id and time.monotonic() < self._refused[1]))
         if not self.credential:
             if not setup:
                 return self._say("bad_setup", problem, 5) if problem else self._say("no_setup", "", 5)
@@ -218,7 +218,7 @@ class Link:
             old = self.store.read("server_time") or ""
             if not old.isdigit() or server_time >= int(old) + 3600:   # hourly is enough and spares the stick
                 self.store.write("server_time", str(int(server_time)))
-        if not self.credential:
+        if again or not self.credential:
             wait = self._enroll(usb, setup["stick_key"], key_id)
             if wait is not None:
                 return wait
@@ -236,6 +236,9 @@ class Link:
             self._keep("credential", credential, True)
             return None
         code, message = self._error(out)
+        if self.credential and code in ("blocked", "not_enabled", "unauthorized", "setup_cancelled", "rate_limited"):
+            self._refused = (key_id, time.monotonic() + KEY_RETRY)
+            return None   # the new file is refused: go on with the approval the stick has, which the check-in tests
         if code == "blocked":
             self._keep("permit", None, True)
             return self._say("blocked", message, 300)

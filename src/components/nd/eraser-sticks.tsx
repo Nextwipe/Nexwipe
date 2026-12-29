@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ShieldCheck, ShieldOff, Usb } from "lucide-react";
@@ -60,13 +60,18 @@ export function EraserSticks() {
   const [ask, setAsk] = useState<{ action: "approve" | "block"; rows: Station[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  // Unchanged data does not redraw the page, so a silent stick needs the clock to do it.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(t);
+  }, []);
 
   const rows = [...(stations.data ?? [])].sort(
     (a, b) => (ORDER[a.status] ?? 3) - (ORDER[b.status] ?? 3),
   );
   const selected = rows.filter((s) => ticked.has(s.id) && s.status !== "blocked");
   const toApprove = selected.filter((s) => s.status === "waiting" && !cannotApprove(s));
-  const now = new Date();
 
   async function onConfirm() {
     if (!ask) return;
@@ -233,7 +238,7 @@ export function EraserSticks() {
             <DialogDescription>
               {ask?.action === "approve"
                 ? "An approved stick can erase the internal drives of any laptop it starts. Approve only codes you see on your own laptops' screens."
-                : "A blocked stick stops erasing at its next contact with NexWipe. One that stays offline can erase until its permit ends, at most 30 days. A wipe that is already running finishes. This cannot be undone: a blocked stick must be written again and approved again."}
+                : "A blocked stick stops erasing at its next contact with NexWipe. One that stays offline can erase until its permit ends, at most 30 days. A wipe that is already running finishes. This cannot be undone: to use a blocked stick again, copy its reports off, write it again and approve it again."}
             </DialogDescription>
           </DialogHeader>
           <p className="break-words font-mono text-sm text-foreground">

@@ -24,7 +24,8 @@ What exists today:
 | Read-only **station** (bootable USB) that reports a laptop's hardware to the app | Built and tested in a virtual machine; **not yet tested on a physical laptop** |
 | Erasure policies, job workflow, approvals | Built, but jobs run only in the **simulator** |
 | Chromebook processing records (guided manual workflow) | Live; physical Chromebook support unverified |
-| Real drive erasure, erasure certificates, payments, wipe credits, Google Admin connection | **Not built / disabled** |
+| **NexWipe Eraser** (separate USB stick that erases; company sticks need approval and a signed permit) | Preview, **not released**; erased one real Dell as a lab stick, company sticks only in virtual laptops |
+| Erasure offered to customers, erasure certificates, payments, wipe credits, Google Admin connection | **Not built / disabled** |
 
 Rules that don't bend (the full list is in `AGENTS.md`):
 - Never present simulated or unbuilt features as real. Simulated data is always labelled.
@@ -229,6 +230,24 @@ Revoke                                 ->  next request gets 401 -> station dele
 2. The station program runs only the command shapes allowed in `nd_station/safety.py`. It refuses anything on the deny-list.
 3. Discovery reads sysfs and the udev database. The only device node it opens is an NVMe controller (`/dev/nvmeN`, read-only), to send one Identify Controller command.
 4. The server enrolls physical stations read-only, and database triggers refuse job activity from them.
+
+---
+
+## 7b. NexWipe Eraser company sticks
+
+The only code allowed to erase; separate from the read-only station in everything (image, keys, tables, code). Rules:
+`eraser/AGENTS.md`. Design: `docs/superpowers/specs/2026-12-23-eraser-m2-part1-company-stick-design.md`.
+
+1. **Prepare stick** (`/app/eraser/prepare-stick`): the image (written with balenaEtcher) and a setup file. The file only lets a
+   stick ask for approval. A Wi-Fi password is put in it in the browser and never reaches the server.
+2. The stick's network service (`eraser/engine/nw_link`, no drive access) registers at `/api/public/agent/v1/eraser/*`.
+3. **Sticks** (`/app/eraser/sticks`): an owner/administrator compares the 6-character code and approves, or blocks.
+4. The server signs a 30-day permit (Ed25519, secret `ERASER_PERMIT_KEY`) for that one USB stick.
+5. The erase engine checks the permit itself at every start against `eraser/engine/nw_eraser/permit_keys.json`; nothing the
+   network service says can allow an erase. A running wipe is never stopped by a block, an ended permit or a lost network.
+
+Per-company switch: `eraser_org_access`, off by default, changed only by NexWipe through Lovable. Images are uploaded through
+`/api/public/eraser-image/*` and offered only after "Promote NexWipe stick image" is run with image = eraser.
 
 ---
 
