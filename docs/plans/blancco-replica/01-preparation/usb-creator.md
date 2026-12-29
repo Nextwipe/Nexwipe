@@ -5,6 +5,10 @@ Mirrors: research [01-preparation/usb-creator.md](../../../research/blancco-driv
 Research source: Blancco USB Creator User Manual v4.9.0 (§ numbers below are from it), KB "USB Creator Quick Start
 Guide" and KB "How to USB Boot Blancco Drive Eraser".
 
+> **Not being built (client's answer, 2026-12-29):** sticks are written with balenaEtcher, and NexWipe makes no program of
+> its own for this. Kept as a record only. "Stick Creator" in the other plan files means: image and setup file from
+> "Prepare stick", written with balenaEtcher.
+
 ## In short
 **NexWipe Stick Creator** is a Windows 10/11 program, downloaded from the web app's "Prepare stick" section, that turns
 one or more USB sticks into bootable NexWipe sticks at the same time. You tick the sticks, add one or more eraser images

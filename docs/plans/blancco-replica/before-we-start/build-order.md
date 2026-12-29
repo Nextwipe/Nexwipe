@@ -151,7 +151,7 @@ Build the V1 rows of:
 
 ## Milestone 2 — Sellable V1 (≈ months 3–6)
 V1 rows of:
-- 01 Preparation (new "Prepare stick" section + Stick setup page + NexWipe Stick Creator)
+- 01 Preparation (new "Prepare stick" section + Stick setup page; sticks are written with balenaEtcher)
 - 02 BIOS setup help, 04 Screen and settings (graphical screen)
 - 06 Process modes (Manual / Semi-automatic / Automatic)
 - 08 Erasure settings, all standards in 09
@@ -169,7 +169,7 @@ reports appear in the app, and `docs/STATUS.md` is updated.
 | 3 | Drive can't be erased: the drive goes to scrap (owner's answer, 2026-12-23) | Yes |
 | 4 | Stick settings: manual/semi-automatic/automatic, allowed standards, locked settings, custom fields, save to another stick, restart/shutdown | Probably not |
 | 5 | The 9 missing standards, erasure options (step 08), all "data may remain" warnings in the report (step 16) | No |
-| 6 | NexWipe Stick Creator (Windows, several sticks at once; signed, the owner buys the code-signing certificate). Until then sticks are written with Etcher | Probably not |
+| 6 | **Dropped (client's answer, 2026-12-29):** no NexWipe Stick Creator; sticks are written with balenaEtcher. The other parts keep their numbers | No |
 | 7 | Ready for technicians: BIOS and boot-key help, screen polish, the one Dell session (incl. milestone 1's pending marker check PASS), STATUS.md | No |
 
 - **Moved to milestone 3 (owner approved):** rarely used step 04 screen settings, e.g. 802.1X, VLAN, network share,

@@ -78,4 +78,5 @@ Blancco shows a Common Criteria EAL2 certificate and others (plan step 17).
 ### Owner's answers for milestone 2 (2026-12-23)
 - Seven parts approved, incl. moving rarely used screen settings to milestone 3 (`build-order.md`).
 - **A drive that can't be erased goes to scrap.** Details (who marks it, what happens to the laptop) in the part 3 design.
-- **Code-signing certificate:** the owner will buy one for the Stick Creator (needed for part 6).
+- **Stick Creator dropped (client, 2026-12-29):** "We are using balenaEtcher only. We are not creating anything custom."
+  Part 6 is removed, so no code-signing certificate is needed. (On 2026-12-23 the owner had agreed to buy one for it.)

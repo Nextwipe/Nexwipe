@@ -11,8 +11,8 @@ So this plan is an **exact mirror** of the research pack [`docs/research/blancco
 (Mirrors the research front page.) Blancco Drive Eraser is a small Linux system that runs in memory from a stick, CD,
 network or permanent install; it detects every drive and hiding place, removes locks, runs an erasure standard,
 verifies, decides Erased / Not erased, optionally runs hardware tests, and produces a signed report.
-**NexWipe builds the same:** the **NexWipe Eraser** stick (prepared from the new "Prepare stick" section with the
-NexWipe Stick Creator) starts a Windows device into our own in-memory Linux system, shows a full-screen graphical screen,
+**NexWipe builds the same:** the **NexWipe Eraser** stick (prepared from the new "Prepare stick" section and
+written with balenaEtcher) starts a Windows device into our own in-memory Linux system, shows a full-screen graphical screen,
 detects drives and hiding places (step 05), removes locks (07), runs the chosen standard with the overwrite engine and
 the drive's own firmware commands (09), verifies (10), decides the result with the same rules (11), runs hardware tests
 (12), and writes a signed report to the stick and the NexWipe web app (13).
@@ -22,7 +22,7 @@ the drive's own firmware commands (09), verifies (10), decides the result with t
 |---|---|
 | Drive Eraser (bootable system on the stick) | **NexWipe Eraser** |
 | Configuration Tool (desktop app) | **Stick setup** page in a new "Prepare stick" section of the NexWipe web app |
-| USB Creator (Windows app) | **NexWipe Stick Creator** (Windows app downloaded from that section) |
+| USB Creator (Windows app) | balenaEtcher (free, existing program); no program of our own (client, 2026-12-29) |
 | Management Portal (website) | **NexWipe web app** |
 | Workflows | NexWipe workflow engine + editor |
 | `BLANCCO` stick label | `NEXWIPE` |
