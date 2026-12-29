@@ -9,6 +9,8 @@ wiped a real laptop SSD three times (Erased each time). The full report (part 5)
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
 ## 2026-12-29
+- **Training guide (step 1.9):** a new page **NexWipe Eraser → Training guide**, printable or saved as PDF: five safety rules, how to make and approve a stick, how to erase a laptop with pictures of the screen, every message and what to do, a 30-minute training plan with ten questions, and a one-page bench card for admins and for technicians. The pictures show example data; real photos follow after the test on a real laptop. Not live yet.
+- **Sticks are written with balenaEtcher (client's decision):** no NexWipe program of our own for this.
 - **Company stick, image download (step 1.8):** owners and administrators will download the company image from **Prepare stick**; every piece is checked before it is saved. The page says "Not released yet" until an image is released by hand, after the test on a real laptop. The eraser image and the read-only image are kept in separate places and cannot be swapped. Not live yet.
 
 ## 2026-12-24

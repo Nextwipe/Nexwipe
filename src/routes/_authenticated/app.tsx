@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   BadgeCheck,
+  BookOpen,
   Boxes,
   Building,
   ChevronsUpDown,
@@ -129,6 +130,7 @@ const NAV: { heading: string; items: NavItem[] }[] = [
     items: [
       { to: "/app/eraser/prepare-stick", label: "Prepare stick", icon: Usb, cap: "eraser.manage" },
       { to: "/app/eraser/sticks", label: "Sticks", icon: ShieldCheck, cap: "eraser.view" },
+      { to: "/app/eraser/guide", label: "Training guide", icon: BookOpen, cap: "eraser.view" },
     ],
   },
   {
@@ -301,7 +303,7 @@ function Shell() {
   const { current, role } = useOrg();
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 lg:block">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 lg:block print:hidden">
         <Sidebar />
       </aside>
       <Sheet open={open} onOpenChange={setOpen}>
@@ -311,8 +313,10 @@ function Shell() {
         </SheetContent>
       </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">
-        <ActivityBar />
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/95 px-4 backdrop-blur md:px-6">
+        <div className="contents print:hidden">
+          <ActivityBar />
+        </div>
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/95 px-4 backdrop-blur md:px-6 print:hidden">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
@@ -327,7 +331,9 @@ function Shell() {
         </header>
         <main className={cn("flex-1 px-4 py-6 md:px-8 md:py-8")}>
           <div className="mx-auto max-w-[1600px]">
-            <PendingInvitations compact />
+            <div className="contents print:hidden">
+              <PendingInvitations compact />
+            </div>
             <MfaGate role={role} orgName={current.org.name}>
               <Outlet />
               <ConnectedPopup />

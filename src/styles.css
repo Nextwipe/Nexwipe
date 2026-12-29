@@ -131,42 +131,45 @@
   --grid-line: oklch(0.2 0.04 258 / 6%);
 }
 
-.dark {
-  --background: oklch(0.17 0.035 258);
-  --foreground: oklch(0.95 0.008 250);
-  --card: oklch(0.21 0.04 258);
-  --card-foreground: oklch(0.95 0.008 250);
-  --popover: oklch(0.21 0.04 258);
-  --popover-foreground: oklch(0.95 0.008 250);
-  --primary: oklch(0.72 0.15 152);
-  --primary-foreground: oklch(0.18 0.04 258);
-  --secondary: oklch(0.26 0.04 258);
-  --secondary-foreground: oklch(0.95 0.008 250);
-  --muted: oklch(0.25 0.04 258);
-  --muted-foreground: oklch(0.7 0.025 255);
-  --accent: oklch(0.3 0.06 152);
-  --accent-foreground: oklch(0.9 0.08 152);
-  --destructive: oklch(0.65 0.19 25);
-  --destructive-foreground: oklch(0.98 0.004 250);
-  --border: oklch(0.3 0.035 258);
-  --input: oklch(0.34 0.035 258);
-  --ring: oklch(0.72 0.15 152);
+/* Paper is always light, also when the app is in dark mode. */
+@media not print {
+  .dark {
+    --background: oklch(0.17 0.035 258);
+    --foreground: oklch(0.95 0.008 250);
+    --card: oklch(0.21 0.04 258);
+    --card-foreground: oklch(0.95 0.008 250);
+    --popover: oklch(0.21 0.04 258);
+    --popover-foreground: oklch(0.95 0.008 250);
+    --primary: oklch(0.72 0.15 152);
+    --primary-foreground: oklch(0.18 0.04 258);
+    --secondary: oklch(0.26 0.04 258);
+    --secondary-foreground: oklch(0.95 0.008 250);
+    --muted: oklch(0.25 0.04 258);
+    --muted-foreground: oklch(0.7 0.025 255);
+    --accent: oklch(0.3 0.06 152);
+    --accent-foreground: oklch(0.9 0.08 152);
+    --destructive: oklch(0.65 0.19 25);
+    --destructive-foreground: oklch(0.98 0.004 250);
+    --border: oklch(0.3 0.035 258);
+    --input: oklch(0.34 0.035 258);
+    --ring: oklch(0.72 0.15 152);
 
-  --success: oklch(0.76 0.14 152);
-  --success-soft: oklch(0.3 0.06 152);
-  --warning: oklch(0.8 0.13 80);
-  --warning-soft: oklch(0.32 0.06 75);
-  --danger: oklch(0.72 0.16 25);
-  --danger-soft: oklch(0.32 0.07 25);
-  --info: oklch(0.75 0.1 250);
-  --info-soft: oklch(0.3 0.06 255);
-  --neutral-soft: oklch(0.28 0.03 258);
+    --success: oklch(0.76 0.14 152);
+    --success-soft: oklch(0.3 0.06 152);
+    --warning: oklch(0.8 0.13 80);
+    --warning-soft: oklch(0.32 0.06 75);
+    --danger: oklch(0.72 0.16 25);
+    --danger-soft: oklch(0.32 0.07 25);
+    --info: oklch(0.75 0.1 250);
+    --info-soft: oklch(0.3 0.06 255);
+    --neutral-soft: oklch(0.28 0.03 258);
 
-  --sidebar: oklch(0.14 0.03 258);
-  --sidebar-border: oklch(0.25 0.035 258);
-  --sidebar-accent: oklch(0.22 0.04 258);
+    --sidebar: oklch(0.14 0.03 258);
+    --sidebar-border: oklch(0.25 0.035 258);
+    --sidebar-accent: oklch(0.22 0.04 258);
 
-  --grid-line: oklch(0.95 0.008 250 / 5%);
+    --grid-line: oklch(0.95 0.008 250 / 5%);
+  }
 }
 
 @layer base {
