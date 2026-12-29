@@ -137,7 +137,7 @@ Rules: approve is all-or-nothing and refuses a station that is not waiting, has 
 
 ### Task 8 (1.10): Full check and handover
 
-- [ ] **Step 1:** Compare the build with the design line by line; list anything missing.
-- [ ] **Step 2:** All tests, build and CI green; one fresh whole-branch review; fix findings.
-- [ ] **Step 3:** Update `docs/STATUS.md` (works in CI, not on a real laptop, not released), `docs/HOW_IT_WORKS.md`, CHANGELOG, `build-order.md`. The availability panel stays unchanged: nothing is released.
+- [x] **Step 1:** Compare the build with the design line by line; list anything missing.
+- [x] **Step 2:** All tests, build and CI green; one fresh whole-branch review; fix findings.
+- [x] **Step 3:** Update `docs/STATUS.md` (works in CI, not on a real laptop, not released), `docs/HOW_IT_WORKS.md`, CHANGELOG, `build-order.md`. The availability panel stays unchanged: nothing is released.
 - [ ] **Step 4:** Handover to the owner in this order: push → Lovable prompt "Apply the SQL in `drizzle/migrations/0030_eraser_company_sticks.sql` to the database exactly as written. Do not modify it." → add the `ERASER_PERMIT_KEY` secret → turn on the pilot company with the SQL given then → check preview → Publish. Name the undo file.

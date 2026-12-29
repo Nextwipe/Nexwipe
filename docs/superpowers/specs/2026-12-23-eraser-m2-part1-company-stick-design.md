@@ -78,7 +78,8 @@ approved ("Use another USB stick") *(call)*. Accepted limit: cheap sticks that a
 - Accepted limit: someone holding the stick can set a laptop's clock back inside the 30 days, plus the 24 hours.
 
 ### What the company stick may erase
-- Internal **NVMe**: every method the drive supports, as proven on the Dell.
+- Internal **NVMe**: every method the drive supports, as proven on the Dell. Refused when the drive is known to have
+  hidden sections; a drive that does not say (the Dell) is erased with a note in the result (added 2026-12-29).
 - Internal **SATA**: overwrite standards only, until a SATA laptop is tested. No hidden-area removal and no sleep-wake
   either (also untested), so a SATA drive with a hidden area is refused with the reason *(call: never "Erased" with
   data possibly left)*. A SATA drive whose hidden areas cannot be read is refused too: unknown is never guessed.
@@ -103,7 +104,7 @@ approved ("Use another USB stick") *(call)*. Accepted limit: cheap sticks that a
   Approve many (tick boxes, at most 100 at once) and Block. Staff can see it; only owner/admin with two-step sign-in acts.
 - **"Being erased" notice (owner asked 2026-12-23):** when online, a stick tells the app at once when a wipe starts and
   when the last one ends, with the laptop's maker, model and serial. **Sticks** then shows "Erasing — Dell Inspiron 3585, since
-  10:42", afterwards "Finished 11:30 — see the report on the stick". It never says "Erased": the result comes with the
+  10:42", afterwards "Stopped erasing, reported 11:30 — read the result in the report on the stick" (changed 2026-12-29 from "Finished": it can also be a power cut). It never says "Erased": the result comes with the
   report in part 2. No contact during a wipe → "Was erasing, last seen 10:55", never a guess. Failing to send the notice
   never delays or stops a wipe.
 - **Image download** reuses the existing upload/promote/download code with its own folder `eraser-image/`. The company
