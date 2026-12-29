@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { handleStickImageRequest } from "./handler.server";
-import { PIECE_MAX_BYTES, sha256Hex } from "@/lib/stick-image";
+import { handleStickImageRequest, imageStorage } from "./handler.server";
+import { ERASER_IMAGE_DIR, PIECE_MAX_BYTES, STICK_IMAGE_DIR, sha256Hex } from "@/lib/stick-image";
 
 const SECRET = "s".repeat(40);
 const auth = { authorization: `Bearer ${SECRET}` };
@@ -112,5 +112,57 @@ describe("stick image upload door", () => {
     expect((await call(st, "POST", "promote/v1")).status).toBe(200);
     expect(JSON.parse(new TextDecoder().decode(st.files.get("latest.json")!)).version).toBe("v1");
     expect((await call(st, "POST", "promote/nope")).status).toBe(404);
+  });
+});
+
+describe("two images, two doors", () => {
+  const upload = async (dir: typeof ERASER_IMAGE_DIR | typeof STICK_IMAGE_DIR, file: string) => {
+    const st = memStorage();
+    const m = JSON.parse(await manifestFor("v1", [new Uint8Array([1])]));
+    const path = "upload/v1/manifest.json";
+    const body = JSON.stringify({ ...m, file });
+    const r = await handleStickImageRequest(
+      new Request(`https://x/${path}`, { method: "PUT", body, headers: auth }),
+      path,
+      st,
+      SECRET,
+      dir,
+    );
+    return [r.status, st.files.size];
+  };
+
+  it("never takes an image that can erase as the read-only image, or the other way round", async () => {
+    expect(await upload(ERASER_IMAGE_DIR, "nexwipe-eraser-company-1.img.xz")).toEqual([200, 1]);
+    expect(await upload(STICK_IMAGE_DIR, "nexwipe-stick-1.img.xz")).toEqual([200, 1]);
+    expect(await upload(STICK_IMAGE_DIR, "nexwipe-eraser-company-1.img.xz")).toEqual([422, 0]);
+    for (const f of [
+      "nexwipe-stick-1",
+      "nexwipe-eraser-company-test-1",
+      "nexwipe-eraser-preview-1-lab",
+    ])
+      expect(await upload(ERASER_IMAGE_DIR, `${f}.img.xz`)).toEqual([422, 0]);
+  });
+
+  it("each door writes only inside its own folder", async () => {
+    const paths: string[] = [];
+    const bucket = {
+      upload: async (p: string) => (paths.push(p), { error: null }),
+      download: async (p: string) => (paths.push(p), { data: null, error: null }),
+      list: async (p: string) => (paths.push(p), { data: [], error: null }),
+    };
+    for (const dir of [ERASER_IMAGE_DIR, STICK_IMAGE_DIR] as const) {
+      const st = imageStorage(() => bucket as never, dir);
+      await st.put("latest.json", new ArrayBuffer(1), "x");
+      await st.get("latest.json");
+      await st.list("builds/v1");
+    }
+    expect(paths).toEqual([
+      "eraser-image/latest.json",
+      "eraser-image/latest.json",
+      "eraser-image/builds/v1",
+      "stick-image/latest.json",
+      "stick-image/latest.json",
+      "stick-image/builds/v1",
+    ]);
   });
 });

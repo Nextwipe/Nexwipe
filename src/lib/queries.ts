@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getEraserImageLinks } from "@/lib/stick-image.functions";
 import { getEraserSigningReady } from "@/lib/eraser.functions";
 import { useOrg } from "@/lib/org-context";
 import { connectedLaptops, needsDbUpdate, type StickRow } from "@/lib/connected-device";
@@ -636,6 +637,15 @@ export function useEraserStations() {
       if (error) throw error;
       return data;
     },
+  });
+}
+
+/** The released company eraser image's manifest; null while none is released. */
+export function useEraserImage() {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: ["eraser-image", orgId],
+    queryFn: async () => (await getEraserImageLinks({ data: { orgId } }))?.manifest ?? null,
   });
 }
 

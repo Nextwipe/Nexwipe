@@ -6,9 +6,12 @@ import { z } from "zod";
  *   stick-image/builds/<version>/part-000 … part-NNN  pieces of the .img.xz, in order
  *   stick-image/builds/<version>/manifest.json        this manifest
  *   stick-image/latest.json                           copy of the promoted build's manifest ("Download stick image")
+ * The company eraser image uses the same layout in its own folder `eraser-image/`.
  */
 export const STICK_IMAGE_BUCKET = "artifacts";
 export const STICK_IMAGE_DIR = "stick-image";
+export const ERASER_IMAGE_DIR = "eraser-image";
+export type ImageDir = typeof STICK_IMAGE_DIR | typeof ERASER_IMAGE_DIR;
 export const PIECE_MAX_BYTES = 32 * 1024 * 1024; // fits the server's memory when relayed
 export const VERSION_RE = /^[0-9A-Za-z._-]{1,80}$/;
 export const PART_RE = /^part-\d{3}$/;
@@ -32,6 +35,11 @@ export const StickImageManifest = z.object({
     .max(200),
 });
 export type StickImageManifest = z.infer<typeof StickImageManifest>;
+export type StickImageLinks = { manifest: StickImageManifest; urls: string[] } | null;
+
+/** An image that can erase is never taken as the read-only one, nor a lab, test or read-only image as the company one. */
+export const fileFits = (dir: ImageDir, file: string) =>
+  dir === ERASER_IMAGE_DIR ? /^nexwipe-eraser-company-(?!test)/.test(file) : !/eraser/i.test(file);
 
 /** The parts must add up to the whole file and be numbered 000, 001, … in order. */
 export function manifestProblem(m: StickImageManifest): string | null {

@@ -10,10 +10,16 @@ import { downloadStickImage } from "@/lib/stick-image";
 
 const mb = (n: number) => `${Math.round(n / 1048576)} MB`;
 
-/** Step 1 of Prepare USB stick: the NexWipe boot image (checked piece by piece), written with balenaEtcher. */
-export function StickImageDownload() {
+/** Button, progress and result of one image download; every piece is checked before anything is saved. */
+export function ImageDownload({
+  links: linksFn,
+  label,
+}: {
+  links: typeof getStickImageLinks;
+  label: string;
+}) {
   const { orgId } = useOrg();
-  const getLinks = useServerFn(getStickImageLinks);
+  const getLinks = useServerFn(linksFn);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -42,13 +48,7 @@ export function StickImageDownload() {
   }
 
   return (
-    <div className="space-y-2 rounded-md border p-3 text-sm">
-      <p className="font-medium">1. Boot image (once per stick)</p>
-      <p className="text-muted-foreground">
-        Download the NexWipe boot image and write it to a <b>spare</b> USB stick (2 GB or more) with{" "}
-        <b>balenaEtcher</b>. This erases everything on that stick. Afterwards the stick shows in
-        Windows as a drive named <b>NEXWIPE</b>; do step 2 on that drive.
-      </p>
+    <>
       {progress ? (
         <div className="space-y-1">
           <Progress value={(100 * progress.done) / progress.total} />
@@ -60,7 +60,7 @@ export function StickImageDownload() {
         </div>
       ) : (
         <Button type="button" variant="outline" onClick={onDownload}>
-          Download stick image
+          {label}
         </Button>
       )}
       {saved && (
@@ -69,6 +69,21 @@ export function StickImageDownload() {
           Flash.
         </p>
       )}
+    </>
+  );
+}
+
+/** Step 1 of Prepare USB stick: the NexWipe boot image (checked piece by piece), written with balenaEtcher. */
+export function StickImageDownload() {
+  return (
+    <div className="space-y-2 rounded-md border p-3 text-sm">
+      <p className="font-medium">1. Boot image (once per stick)</p>
+      <p className="text-muted-foreground">
+        Download the NexWipe boot image and write it to a <b>spare</b> USB stick (2 GB or more) with{" "}
+        <b>balenaEtcher</b>. This erases everything on that stick. Afterwards the stick shows in
+        Windows as a drive named <b>NEXWIPE</b>; do step 2 on that drive.
+      </p>
+      <ImageDownload links={getStickImageLinks} label="Download stick image" />
     </div>
   );
 }

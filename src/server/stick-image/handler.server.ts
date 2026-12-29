@@ -1,14 +1,18 @@
-// Upload door for the NexWipe stick image (GitHub Actions → private bucket `artifacts`, folder `stick-image/`). Authenticated only by
+// Upload door for the NexWipe stick images (GitHub Actions → private bucket `artifacts`, folder `stick-image/` for the
+// read-only stick, `eraser-image/` for the company eraser stick; each door reaches only its own). Authenticated only by
 // STICK_UPLOAD_TOKEN (a Lovable secret; the same value is a GitHub Actions secret). The token can do exactly two
 // things: put pieces/manifests under builds/<version>/ and promote a complete build to latest.json.
 // No service role key ever leaves this server.
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   PART_RE,
   PIECE_MAX_BYTES,
   STICK_IMAGE_BUCKET,
   STICK_IMAGE_DIR,
   StickImageManifest,
+  type ImageDir,
   VERSION_RE,
+  fileFits,
   manifestProblem,
   sha256Hex,
 } from "@/lib/stick-image";
@@ -44,6 +48,7 @@ export async function handleStickImageRequest(
   splat: string,
   storage: Storage,
   secret: string | undefined,
+  dir: ImageDir = STICK_IMAGE_DIR,
 ): Promise<Response> {
   if (!secret)
     return fail(503, "Stick image upload is not configured (STICK_UPLOAD_TOKEN missing)");
@@ -71,7 +76,9 @@ export async function handleStickImageRequest(
         return fail(422, "Manifest is not valid");
       }
       const problem =
-        manifestProblem(m) ?? (m.version !== version ? "version does not match the path" : null);
+        manifestProblem(m) ??
+        (m.version !== version ? "version does not match the path" : null) ??
+        (fileFits(dir, m.file) ? null : "this image does not belong in this folder");
       if (problem) return fail(422, `Manifest: ${problem}`);
     }
     await storage.put(
@@ -101,10 +108,16 @@ export async function handleStickImageRequest(
 }
 
 /** Storage backed by the server's privileged client (bucket is private: no browser policies exist). */
-export async function supabaseStickStorage(): Promise<Storage> {
+export async function supabaseStickStorage(dir: ImageDir = STICK_IMAGE_DIR): Promise<Storage> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const bucket = () => supabaseAdmin.storage.from(STICK_IMAGE_BUCKET);
-  const at = (p: string) => `${STICK_IMAGE_DIR}/${p}`; // everything stays inside this folder
+  return imageStorage(() => supabaseAdmin.storage.from(STICK_IMAGE_BUCKET), dir);
+}
+
+export function imageStorage(
+  bucket: () => ReturnType<SupabaseClient["storage"]["from"]>,
+  dir: ImageDir,
+): Storage {
+  const at = (p: string) => `${dir}/${p}`; // everything stays inside this folder
   return {
     async put(path, body, contentType) {
       const { error } = await bucket().upload(at(path), body, { upsert: true, contentType });

@@ -8,6 +8,9 @@ erase. A separate **lab stick** erases from the laptop screen, but only test dri
 wiped a real laptop SSD three times (Erased each time). The full report (part 5), the
 drive's own erase commands (part 4) and approval from the NexWipe app (milestone 2) come later.
 
+## 2026-12-29
+- **Company stick, image download (step 1.8):** owners and administrators will download the company image from **Prepare stick**; every piece is checked before it is saved. The page says "Not released yet" until an image is released by hand, after the test on a real laptop. The eraser image and the read-only image are kept in separate places and cannot be swapped. Not live yet.
+
 ## 2026-12-24
 - **Company stick, erasing (step 1.7):** a company stick now erases only with a valid permit: signed by NexWipe, made for that USB stick, not ended, laptop clock right, stick plugged in. It is checked again at every start; a running wipe always finishes. The laptop screen shows the stick's state and what to do next, has a Wi-Fi window and a practice button that erases nothing. SATA drives with a hidden area, or one that cannot be read, are refused. The screen's browser cannot contact anyone on the internet. First company image, tested only in virtual laptops on GitHub; not released.
 

@@ -16,13 +16,16 @@ import {
 } from "@/components/ui/dialog";
 import { ErrorBlock, LoadingBlock, PageHeader, errorMessage } from "@/components/nd/page";
 import { EraserNotice, NOT_SWITCHED_ON } from "@/components/nd/eraser-notice";
+import { ImageDownload } from "@/components/nd/stick-image-download";
 import { ToneBadge } from "@/components/nd/status-badge";
 import { useOrg } from "@/lib/org-context";
 import { can } from "@/lib/permissions";
 import { SETUP_FILE_NAME, buildSetupFile, wifiProblem } from "@/lib/eraser";
+import { getEraserImageLinks } from "@/lib/stick-image.functions";
 import {
   formatDateTime,
   useEraserAccess,
+  useEraserImage,
   useEraserStations,
   useEraserStickKeys,
 } from "@/lib/queries";
@@ -68,10 +71,7 @@ function Steps() {
         <p>
           Use a spare USB stick of 4 GB or more. Writing the image deletes everything on that stick.
         </p>
-        <p className="font-medium text-foreground">
-          Not released yet. The download appears here after the image has passed its test on a real
-          laptop.
-        </p>
+        <EraserImage />
       </Step>
       <Step n={2} title="Make a setup file">
         <SetupFileForm />
@@ -88,6 +88,27 @@ function Steps() {
         </p>
       </Step>
     </ol>
+  );
+}
+
+function EraserImage() {
+  const image = useEraserImage();
+  if (image.error) return <ErrorBlock error={image.error} />;
+  if (image.data === undefined) return <LoadingBlock />;
+  if (!image.data)
+    return (
+      <p className="font-medium text-foreground">
+        Not released yet. The download appears here after the image has passed its test on a real
+        laptop.
+      </p>
+    );
+  return (
+    <>
+      <p>
+        Download it and write it with <b>balenaEtcher</b>. Version {image.data.version}.
+      </p>
+      <ImageDownload links={getEraserImageLinks} label="Download eraser image" />
+    </>
   );
 }
 

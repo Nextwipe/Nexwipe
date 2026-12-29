@@ -1,5 +1,6 @@
 # Builds the NexWipe Eraser images on GitHub Linux machines, one machine per image.
-# Separate from "Build NexWipe stick image" (the read-only station): different image, never uploaded to the app.
+# Separate from "Build NexWipe stick image" (the read-only station): different image, own storage folder.
+# Only the company image from main is uploaded to the app, as a candidate; the others never are.
 # Every push: the normal image (detection only), the company image (erases only with a valid permit from the app; not
 # released until its test on a real laptop) and the company-test image, which is started in virtual laptops and never kept.
 # Result: Actions run page -> Artifacts (.img.xz for a stick).
@@ -110,3 +111,18 @@ jobs:
             eraser/image/build/*.img.xz
             eraser/image/build/*.sha256
             eraser/image/build/installed-packages.txt
+
+      # Candidate only: it is offered on the Prepare stick page after "Promote NexWipe stick image" is run for it, and that
+      # waits for the test on a real laptop. An image without a permit key could never erase, so it is not uploaded.
+      - name: Upload the company image to NexWipe storage (candidate)
+        if: ${{ matrix.variant == 'company' && github.ref == 'refs/heads/main' }}
+        env:
+          STICK_UPLOAD_TOKEN: ${{ secrets.STICK_UPLOAD_TOKEN }}
+          NEXWIPE_URL: https://nexwipe.co
+        run: |
+          set -euo pipefail
+          if [[ "$(tr -d '[:space:]' < eraser/engine/nw_eraser/permit_keys.json)" == "{}" || -z "$STICK_UPLOAD_TOKEN" ]]; then
+            echo "Company image not uploaded: no permit key in the repository yet, or no upload token." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          eraser/image/upload.sh "$(ls "$PWD"/eraser/image/build/*-company.img.xz)" "${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"

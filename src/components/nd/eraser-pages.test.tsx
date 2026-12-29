@@ -5,7 +5,11 @@ const rpc = vi.fn();
 const refetch = vi.fn();
 let role = "owner";
 let access: { data?: boolean } = { data: true };
+let image: { data?: unknown; error?: Error } = { data: null };
+const getLinks = vi.fn();
 let stations: Record<string, unknown>[] = [];
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => getLinks }));
+vi.mock("@/lib/stick-image.functions", () => ({ getEraserImageLinks: {}, getStickImageLinks: {} }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 vi.mock("@tanstack/react-query", () => ({
@@ -18,6 +22,7 @@ vi.mock("@/lib/queries", () => ({
   useEraserAccess: () => access,
   useEraserStickKeys: () => ({ data: [] }),
   useEraserStations: () => ({ data: stations }),
+  useEraserImage: () => image,
   useEraserSigningReady: () => ({ data: true }),
   useMembers: () => ({ data: [] }),
   memberName: () => "Someone",
@@ -48,6 +53,7 @@ beforeEach(() => {
   role = "owner";
   access = { data: true };
   stations = [];
+  image = { data: null };
   saved = [];
   rpc.mockReset().mockResolvedValue({
     data: { id: "k1", key: "nwesk_" + "0".repeat(64) },
@@ -133,4 +139,21 @@ it("gives technicians the list without any buttons to act", () => {
   expect(screen.getByText("AAAAAA")).toBeTruthy();
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(screen.queryByRole("button", { name: /approve|block/i })).toBeNull();
+});
+
+it("says the image is not released until one is promoted, then offers the download", () => {
+  render(<PrepareEraserStick />);
+  expect(screen.getByText(/not released yet/i)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /download eraser image/i })).toBeNull();
+  cleanup();
+  image = { data: { version: "0.1.0-company-abc1234" } };
+  render(<PrepareEraserStick />);
+  expect(screen.queryByText(/not released yet/i)).toBeNull();
+  expect(screen.getByRole("button", { name: /download eraser image/i })).toBeTruthy();
+  expect(screen.getByText(/0\.1\.0-company-abc1234/)).toBeTruthy();
+  cleanup();
+  image = { error: new Error("no connection") };
+  render(<PrepareEraserStick />);
+  expect(screen.queryByText(/not released yet/i)).toBeNull();
+  expect(screen.getByText(/no connection/)).toBeTruthy();
 });

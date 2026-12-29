@@ -52,6 +52,7 @@ import { Route as AuthenticatedAppPoliciesIndexRouteImport } from './routes/_aut
 import { Route as AuthenticatedAppPoliciesPolicyIdRouteImport } from './routes/_authenticated/app.policies.$policyId'
 import { Route as AuthenticatedAppProjectsIndexRouteImport } from './routes/_authenticated/app.projects.index'
 import { Route as AuthenticatedAppProjectsProjectIdRouteImport } from './routes/_authenticated/app.projects.$projectId'
+import { Route as ApiPublicEraserImageSplatRouteImport } from './routes/api/public/eraser-image/$'
 import { Route as ApiPublicStickImageSplatRouteImport } from './routes/api/public/stick-image/$'
 import { Route as ApiPublicAgentV1SplatRouteImport } from './routes/api/public/agent/v1/$'
 
@@ -286,6 +287,12 @@ const AuthenticatedAppProjectsProjectIdRoute =
     path: '/projects/$projectId',
     getParentRoute: () => AuthenticatedAppRoute,
   } as any)
+const ApiPublicEraserImageSplatRoute =
+  ApiPublicEraserImageSplatRouteImport.update({
+    id: '/api/public/eraser-image/$',
+    path: '/api/public/eraser-image/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicStickImageSplatRoute =
   ApiPublicStickImageSplatRouteImport.update({
     id: '/api/public/stick-image/$',
@@ -336,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/app/jobs/$jobId': typeof AuthenticatedAppJobsJobIdRoute
   '/app/policies/$policyId': typeof AuthenticatedAppPoliciesPolicyIdRoute
   '/app/projects/$projectId': typeof AuthenticatedAppProjectsProjectIdRoute
+  '/api/public/eraser-image/$': typeof ApiPublicEraserImageSplatRoute
   '/api/public/stick-image/$': typeof ApiPublicStickImageSplatRoute
   '/app/chromebooks/': typeof AuthenticatedAppChromebooksIndexRoute
   '/app/inventory/': typeof AuthenticatedAppInventoryIndexRoute
@@ -381,6 +389,7 @@ export interface FileRoutesByTo {
   '/app/jobs/$jobId': typeof AuthenticatedAppJobsJobIdRoute
   '/app/policies/$policyId': typeof AuthenticatedAppPoliciesPolicyIdRoute
   '/app/projects/$projectId': typeof AuthenticatedAppProjectsProjectIdRoute
+  '/api/public/eraser-image/$': typeof ApiPublicEraserImageSplatRoute
   '/api/public/stick-image/$': typeof ApiPublicStickImageSplatRoute
   '/app/chromebooks': typeof AuthenticatedAppChromebooksIndexRoute
   '/app/inventory': typeof AuthenticatedAppInventoryIndexRoute
@@ -429,6 +438,7 @@ export interface FileRoutesById {
   '/_authenticated/app/jobs/$jobId': typeof AuthenticatedAppJobsJobIdRoute
   '/_authenticated/app/policies/$policyId': typeof AuthenticatedAppPoliciesPolicyIdRoute
   '/_authenticated/app/projects/$projectId': typeof AuthenticatedAppProjectsProjectIdRoute
+  '/api/public/eraser-image/$': typeof ApiPublicEraserImageSplatRoute
   '/api/public/stick-image/$': typeof ApiPublicStickImageSplatRoute
   '/_authenticated/app/chromebooks/': typeof AuthenticatedAppChromebooksIndexRoute
   '/_authenticated/app/inventory/': typeof AuthenticatedAppInventoryIndexRoute
@@ -477,6 +487,7 @@ export interface FileRouteTypes {
     | '/app/jobs/$jobId'
     | '/app/policies/$policyId'
     | '/app/projects/$projectId'
+    | '/api/public/eraser-image/$'
     | '/api/public/stick-image/$'
     | '/app/chromebooks/'
     | '/app/inventory/'
@@ -522,6 +533,7 @@ export interface FileRouteTypes {
     | '/app/jobs/$jobId'
     | '/app/policies/$policyId'
     | '/app/projects/$projectId'
+    | '/api/public/eraser-image/$'
     | '/api/public/stick-image/$'
     | '/app/chromebooks'
     | '/app/inventory'
@@ -569,6 +581,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/jobs/$jobId'
     | '/_authenticated/app/policies/$policyId'
     | '/_authenticated/app/projects/$projectId'
+    | '/api/public/eraser-image/$'
     | '/api/public/stick-image/$'
     | '/_authenticated/app/chromebooks/'
     | '/_authenticated/app/inventory/'
@@ -595,6 +608,7 @@ export interface RootRouteChildren {
   WorkflowRoute: typeof WorkflowRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  ApiPublicEraserImageSplatRoute: typeof ApiPublicEraserImageSplatRoute
   ApiPublicStickImageSplatRoute: typeof ApiPublicStickImageSplatRoute
   ApiPublicAgentV1SplatRoute: typeof ApiPublicAgentV1SplatRoute
 }
@@ -902,6 +916,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedAppRoute
     }
+    '/api/public/eraser-image/$': {
+      id: '/api/public/eraser-image/$'
+      path: '/api/public/eraser-image/$'
+      fullPath: '/api/public/eraser-image/$'
+      preLoaderRoute: typeof ApiPublicEraserImageSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/stick-image/$': {
       id: '/api/public/stick-image/$'
       path: '/api/public/stick-image/$'
@@ -1014,6 +1035,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkflowRoute: WorkflowRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   InviteTokenRoute: InviteTokenRoute,
+  ApiPublicEraserImageSplatRoute: ApiPublicEraserImageSplatRoute,
   ApiPublicStickImageSplatRoute: ApiPublicStickImageSplatRoute,
   ApiPublicAgentV1SplatRoute: ApiPublicAgentV1SplatRoute,
 }
